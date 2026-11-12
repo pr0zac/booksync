@@ -8,11 +8,15 @@ let package = Package(
     products: [
         .library(name: "BookSyncCore", targets: ["BookSyncCore"]),
         .library(name: "BookSyncPublication", targets: ["BookSyncPublication"]),
+        .library(name: "BookSyncAudio", targets: ["BookSyncAudio"]),
     ],
     dependencies: [
         .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.4"),
     ],
     targets: [
+        .target(name: "BookSyncAudio", dependencies: ["BookSyncCore"], path: "BookSync/Audio"),
+        .testTarget(name: "BookSyncAudioTests", dependencies: ["BookSyncAudio", "BookSyncCore"],
+                    path: "BookSyncTests/Audio", resources: [.copy("Fixtures")]),
         .target(name: "BookSyncCore", path: "BookSync/Core"),
         .testTarget(
             name: "BookSyncCoreTests",

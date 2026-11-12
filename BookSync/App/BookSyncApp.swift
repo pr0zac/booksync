@@ -4,7 +4,13 @@ import SwiftUI
 struct BookSyncApp: App {
     var body: some Scene {
         WindowGroup {
+            #if DEBUG
+            if CommandLine.arguments.contains("--transcription-lab") {
+                TranscriptionLabView()
+            } else { ContentView() }
+            #else
             ContentView()
+            #endif
         }
     }
 }

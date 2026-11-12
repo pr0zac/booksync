@@ -18,6 +18,8 @@ LocalReports/
 !BookSyncTests/Fixtures/**/*.epub
 !BookSyncTests/Fixtures/**/*.mp3
 !BookSyncTests/Fixtures/**/*.m4b
+!BookSyncTests/Audio/Fixtures/*.mp3
+!BookSyncTests/Audio/Fixtures/*.m4b
 
 # Signing material and local configuration
 *.p12

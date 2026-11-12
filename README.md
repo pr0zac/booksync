@@ -8,8 +8,15 @@ simulator tests passed, the signed app installed on the iPhone, and the owner
 confirmed its empty-state screen after developer trust. T02's EPUB source-location
 and highlighting prototype passed Mac, simulator, and physical iPhone checks.
 The app still opens its empty
-library; import, reading controls, playback, transcription, and synchronization
-remain later tasks. See TASKS.md for current acceptance evidence.
+library; import, reading/playback controls, end-user preparation UI, and
+synchronization remain later tasks. See TASKS.md for current acceptance evidence.
+
+T03 verified local English transcription on the phone: MP3/M4B samples, bounded
+windows, durable checkpoints, native cancellation, an eight-hour thermal-pause/
+resume run, and a fresh Airplane Mode sample. The DEBUG-only benchmark lab is
+explicitly selected by launch arguments; the main app UI is still the library.
+Alignment feasibility is next. See [transcription.md](docs/decisions/transcription.md)
+and the [benchmark record](docs/reports/transcription-benchmark.md).
 
 Read [SPEC.md](SPEC.md), [TASKS.md](TASKS.md), and [AGENTS.md](AGENTS.md) before work.
 The current setup evidence and remaining blockers are in
@@ -21,6 +28,7 @@ The current setup evidence and remaining blockers are in
   scheme; exact Readium 3.11.1 requirement.
 - `BookSync/App`: minimal SwiftUI entry screen, with no simulated book behavior.
 - `BookSync/Core`: platform-independent validated original-audio time intervals.
+- `BookSync/Audio`: bounded AVFoundation decode/resample to temporary PCM windows.
 - `BookSync/Publication/Index`: source-preserving English sentence/word indexing
   and canonical HTML sanitization, using pinned SwiftSoup 2.14.4.
 - `BookSync/Publication`: local Readium publication loading and precise DOM-range
@@ -30,6 +38,8 @@ The current setup evidence and remaining blockers are in
 - `BookSyncTests/PublicationIndex`: pure index/sanitization regressions.
 - `BookSyncTests/Publication`: real WebKit navigator integration over original
   synthetic EPUB 2/3 fixtures in `BookSyncTests/Fixtures/EPUB`.
+- `BookSyncTests/Audio`: decode, timing, and cleanup tests over generated stereo
+  tones in `Fixtures`; the decoder can also be tested on Mac through SwiftPM.
 - `Package.swift`: local core/publication libraries, independently testable on Mac.
   Readium is iOS-only and belongs to the Xcode project's dependencies instead.
 
@@ -81,7 +91,8 @@ env CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" \
   --security-path .build/security --manifest-cache local --disable-xctest
 ```
 
-Expected: core intervals, source indexing, and canonical HTML suites pass.
+Expected: core intervals/windows, audio decoding, source indexing, and canonical
+HTML suites pass.
 A manifest/sandbox error means no assertions ran; request the required execution
 access before retrying. The hosted simulator/device tests additionally exercise
 the actual EPUB navigator; pure test success does not establish rendering.

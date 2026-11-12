@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: T00–T02 verified; T03 next, 2026-11-12.
+Status: T00–T03 implemented and verified; T04 next, 2026-11-12.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -114,21 +114,33 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Independent review findings were fixed and re-reviewed. The final staged review
     outcome is recorded in the T02 commit message. Evidence, reproduction commands,
     and prototype limits: [publication.md](docs/decisions/publication.md).
+  - Commit: `2558d89`.
 
-- [ ] **T03 — Benchmark local timed transcription on long audio**
+- [x] **T03 — Benchmark local timed transcription on long audio**
   - Depends on: T01. Covers: R02, R04, R05; transcription feasibility.
   - Planned files: `BookSync/Audio/AudioDecoder.swift`,
     `BookSync/Preparation/Transcription/`, `BookSyncTests/Transcription/`,
     `docs/decisions/transcription.md`, `docs/reports/transcription-benchmark.md`.
-  - [ ] Define a provider-neutral timed-segment/window contract. Probe runtime
+  - Verified: local English assets, timed MP3/M4B output, bounded decoding,
+    immutable checkpoints, explicit overlap gaps, and native decode/analyzer
+    cancellation. The eight-hour source completed 96 windows after a thermal
+    pause/resume; a new app process restored all 96 envelopes unchanged. Fresh
+    Airplane Mode processing passed, and private/model test flags were disabled.
+    Mac: 40 passed. Simulator: 41 passed, 6 intentional physical/private skips.
+    Phone: 47 passed, 0 failures/skips; disabled-plan check: 1 passed, 5 skipped.
+    Independent findings were fixed and re-reviewed; final exact staged review
+    outcome is recorded in the task commit message. Evidence and limitations:
+    [transcription.md](docs/decisions/transcription.md),
+    [benchmark record](docs/reports/transcription-benchmark.md).
+  - [x] Define a provider-neutral timed-segment/window contract. Probe runtime
     device/English support, model install progress, and file-only permission needs.
-  - [ ] Decode MP3 and M4B into bounded supported audio windows; preserve source
+  - [x] Decode MP3 and M4B into bounded supported audio windows; preserve source
     time through resampling and overlaps. Include silence and window-boundary
     sentences in synthetic tests.
-  - [ ] Implement Apple's local provider candidate, finalize results, deduplicate
+  - [x] Implement Apple's local provider candidate, finalize results, deduplicate
     window overlap, and checkpoint timed results. Show one stop/restart without
     transcript duplication or shifted timing.
-  - [ ] Run a short sample and an 8+ hour file on the target phone. Record processing
+  - [x] Run a short sample and an 8+ hour file on the target phone. Record processing
     duration, real-time factor, peak app memory, disk use, thermal behavior, and
     battery/charging conditions. Verify airplane-mode use after model installation.
     If a capability check or reproducible engine failure prevents a run, record
