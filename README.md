@@ -5,9 +5,11 @@ audiobook and keeping reading/listening progress synchronized at sentence level.
 
 **Current state:** T01's native app/test harness is verified: core and hosted
 simulator tests passed, the signed app installed on the iPhone, and the owner
-confirmed its empty-state screen after developer trust. Import, reading,
-playback, transcription, and synchronization are not implemented yet. See
-TASKS.md for subsequent progress.
+confirmed its empty-state screen after developer trust. T02's EPUB source-location
+and highlighting prototype passed Mac, simulator, and physical iPhone checks.
+The app still opens its empty
+library; import, reading controls, playback, transcription, and synchronization
+remain later tasks. See TASKS.md for current acceptance evidence.
 
 Read [SPEC.md](SPEC.md), [TASKS.md](TASKS.md), and [AGENTS.md](AGENTS.md) before work.
 The current setup evidence and remaining blockers are in
@@ -19,9 +21,16 @@ The current setup evidence and remaining blockers are in
   scheme; exact Readium 3.11.1 requirement.
 - `BookSync/App`: minimal SwiftUI entry screen, with no simulated book behavior.
 - `BookSync/Core`: platform-independent validated original-audio time intervals.
+- `BookSync/Publication/Index`: source-preserving English sentence/word indexing
+  and canonical HTML sanitization, using pinned SwiftSoup 2.14.4.
+- `BookSync/Publication`: local Readium publication loading and precise DOM-range
+  navigation/highlighting. The prototype is exercised through hosted tests.
 - `BookSyncTests/Core`: Swift Testing checks shared by SwiftPM and the Xcode test
   target. They check invalid bounds and preserve long-file source timestamps.
-- `Package.swift`: local core library/test package, independently testable on Mac.
+- `BookSyncTests/PublicationIndex`: pure index/sanitization regressions.
+- `BookSyncTests/Publication`: real WebKit navigator integration over original
+  synthetic EPUB 2/3 fixtures in `BookSyncTests/Fixtures/EPUB`.
+- `Package.swift`: local core/publication libraries, independently testable on Mac.
   Readium is iOS-only and belongs to the Xcode project's dependencies instead.
 
 ## Requirements and initial setup
@@ -59,10 +68,11 @@ xcodebuild -version
 xcodebuild -showsdks
 ```
 
-## Core tests on Mac
+## Pure tests on Mac
 
-This command does not resolve Readium or test the iOS app. Cache paths stay inside
-the checkout. It must run in a session that permits SwiftPM's build processes.
+This command resolves SwiftSoup; it does not resolve Readium or test WebKit.
+Cache paths stay inside the checkout. It must run in a session that permits
+SwiftPM's build processes. Preserve the root `Package.resolved` too.
 
 ```sh
 env CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" \
@@ -71,9 +81,10 @@ env CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" \
   --security-path .build/security --manifest-cache local --disable-xctest
 ```
 
-Expected: the `AudioTimeRangeTests` suite passes, including every invalid-bounds
-case. This suite has passed on the Mac and the simulator. A manifest/sandbox error
-means no assertions ran; request the required execution access before retrying.
+Expected: core intervals, source indexing, and canonical HTML suites pass.
+A manifest/sandbox error means no assertions ran; request the required execution
+access before retrying. The hosted simulator/device tests additionally exercise
+the actual EPUB navigator; pure test success does not establish rendering.
 
 ## Resolve, build, and test on a simulator
 

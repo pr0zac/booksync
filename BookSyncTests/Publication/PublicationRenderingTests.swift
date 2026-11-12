@@ -1,0 +1,183 @@
+import BookSyncPublication
+import Foundation
+import ReadiumNavigator
+import ReadiumShared
+import Testing
+import UIKit
+import WebKit
+@testable import BookSync
+
+private final class FixtureBundleToken: NSObject {}
+
+@Suite(.serialized)
+@MainActor
+struct PublicationRenderingTests {
+    @Test("EPUB source anchors resolve, highlight, reflow, and reopen", arguments: [2, 3])
+    func sourceRoundtrip(version: Int) async throws {
+        let url = try #require(Bundle(for: FixtureBundleToken.self).url(
+            forResource: "SourceMapping\(version)", withExtension: "epub"
+        ))
+        let document = try await PublicationSession.open(file: url)
+        let repetitions = document.sentences.filter { $0.originalText == "Repeat." }
+        #expect(repetitions.count == 2)
+        let second = try #require(repetitions.last)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let oldWindow = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        let navigator = try document.makeNavigator()
+        try #require(navigator.settings.fontSize == 1.0)
+        window.rootViewController = navigator
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; oldWindow?.makeKeyAndVisible() }
+        var userAnchors: [String] = []
+        var userPages: [Locator] = []
+        document.onUserAnchor = { userAnchors.append($0) }
+        document.onUserPageTurn = { userPages.append($0) }
+
+        try await document.go(to: second.id, in: navigator, origin: .restoration)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].toString()", in: navigator) as? String == "Repeat.")
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startOffset", in: navigator) as? Int == 17)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startContainer.parentElement.id", in: navigator) as? String == "unicode")
+        #expect(try await javascript("typeof window.publisherScriptExecuted", in: navigator) as? String == "undefined")
+        #expect(userAnchors.isEmpty)
+        #expect(userPages.isEmpty)
+        try await attachSnapshot(in: navigator, expectedParent: "unicode", named: "EPUB\(version)-portrait-highlight.png")
+        let beforePage = try #require(try await javascript("scrollX", in: navigator) as? Double)
+        #expect(await document.turnPage(forward: true, in: navigator))
+        try await waitUntil("scrollX > \(beforePage)", in: navigator)
+        #expect(userPages.count == 1)
+        try await document.go(to: second.id, in: navigator, origin: .restoration)
+        #expect(userPages.count == 1)
+
+        let linebreak = try #require(document.sentences.first { $0.originalText == "One\ntwo." })
+        try await document.go(to: linebreak.id, in: navigator, origin: .programmatic)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].toString()", in: navigator) as? String == "Onetwo.")
+        let hidden = try #require(document.sentences.first { $0.originalText == "Before after." })
+        try await document.go(to: hidden.id, in: navigator, origin: .programmatic)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startContainer.parentElement.id", in: navigator) as? String == "hidden")
+        let crlf = try #require(document.sentences.first { $0.originalText == "Second." })
+        try await document.go(to: crlf.id, in: navigator, origin: .programmatic)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startOffset", in: navigator) as? Int == 7)
+        let encodedCRLF = try #require(document.sentences.first { $0.originalText == "Encoded second." })
+        try await document.go(to: encodedCRLF.id, in: navigator, origin: .programmatic)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startOffset", in: navigator) as? Int == 15)
+
+        let fontBefore = try await javascript("parseFloat(getComputedStyle(document.body).fontSize)", in: navigator) as? Double ?? 0
+        #expect(fontBefore > 0 && fontBefore < 64)
+        navigator.submitPreferences(EPUBPreferences(fontSize: 1.75))
+        try await waitUntil("parseFloat(getComputedStyle(document.body).fontSize) > \(fontBefore)", in: navigator)
+        try await document.go(to: second.id, in: navigator, origin: .layout)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startOffset", in: navigator) as? Int == 17)
+        #expect(userAnchors.isEmpty)
+
+        let inline = try #require(document.sentences.first { $0.originalText == "The lantern glowed." })
+        try await document.go(to: inline.id, in: navigator, origin: .programmatic)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].toString()", in: navigator) as? String == "The lantern glowed.")
+
+        let lastRepeat = try #require(document.sentences.last { $0.originalText == "The lantern glowed." })
+        try await document.go(to: lastRepeat.id, in: navigator, origin: .user)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startContainer.parentElement.id", in: navigator) as? String == "again-b")
+        #expect(userAnchors == [lastRepeat.id])
+        #expect(userPages.count == 1)
+        try await waitUntil("(() => { const r = [...CSS.highlights.get('booksync-current')][0].getClientRects()[0]; return r && r.right > 0 && r.left < innerWidth; })()", in: navigator)
+
+        // Ask UIKit for an actual scene rotation, then wait for WebKit reflow.
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        for _ in 0..<100 {
+            if scene.effectiveGeometry.interfaceOrientation.isLandscape { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(scene.effectiveGeometry.interfaceOrientation.isLandscape)
+        try await waitUntil("innerWidth > innerHeight", in: navigator)
+        try await document.go(to: lastRepeat.id, in: navigator, origin: .layout)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startContainer.parentElement.id", in: navigator) as? String == "again-b")
+        #expect(userAnchors == [lastRepeat.id])
+        try await attachSnapshot(in: navigator, expectedParent: "again-b", named: "EPUB\(version)-landscape-highlight.png")
+
+        let encoded = try JSONEncoder().encode(lastRepeat)
+        let restored = try JSONDecoder().decode(IndexedSentence.self, from: encoded)
+        let reopened = try await PublicationSession.open(file: url)
+        #expect(reopened.sentences.map(\.id) == document.sentences.map(\.id))
+        let newNavigator = try reopened.makeNavigator()
+        window.rootViewController = newNavigator
+        try await reopened.go(to: restored.id, in: newNavigator, origin: .restoration)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].startContainer.parentElement.id", in: newNavigator) as? String == "again-b")
+        let destination = try #require(reopened.sentences.first { $0.originalText == "After many pages, the silver bird returned." })
+        try await reopened.go(to: destination.id, in: newNavigator, origin: .programmatic)
+        #expect(try await javascript("[...CSS.highlights.get('booksync-current')][0].toString()", in: newNavigator) as? String == "After many pages, the silver bird returned.")
+
+        let finalSentence = try #require(reopened.sentences.last)
+        try await reopened.go(to: finalSentence.id, in: newNavigator, origin: .restoration)
+        var boundaryEvents = 0
+        reopened.onUserPageTurn = { _ in boundaryEvents += 1 }
+        // A sentence can span pages; reach the actual viewport boundary before
+        // asserting that a further turn cannot emit an event.
+        var reachedEnd = false
+        for _ in 0..<10 {
+            if await !reopened.turnPage(forward: true, in: newNavigator) {
+                reachedEnd = true
+                break
+            }
+        }
+        #expect(reachedEnd)
+        let eventsAtEnd = boundaryEvents
+        #expect(await !reopened.turnPage(forward: true, in: newNavigator))
+        #expect(boundaryEvents == eventsAtEnd)
+        #expect(userPages.count == 1)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+        for _ in 0..<100 {
+            if scene.effectiveGeometry.interfaceOrientation.isPortrait { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(scene.effectiveGeometry.interfaceOrientation.isPortrait)
+    }
+
+    private func javascript(_ expression: String, in navigator: EPUBNavigatorViewController) async throws -> Any {
+        try await navigator.evaluateJavaScript(expression).get()
+    }
+
+    private func attachSnapshot(in navigator: EPUBNavigatorViewController, expectedParent: String, named name: String) async throws {
+        func webViews(in view: UIView) -> [WKWebView] {
+            (view as? WKWebView).map { [$0] } ?? view.subviews.flatMap { webViews(in: $0) }
+        }
+        // Readium preloads spreads and briefly hides their scroll views while
+        // laying out. Wait for the onscreen, drawn view with the expected range.
+        for _ in 0..<100 {
+            for webView in webViews(in: navigator.view) {
+                guard webView.scrollView.alpha == 1, !webView.isHidden,
+                      webView.convert(webView.bounds, to: navigator.view).intersects(navigator.view.bounds),
+                      let parent = try? await webView.evaluateJavaScript("CSS.highlights.has('booksync-current') ? [...CSS.highlights.get('booksync-current')][0].startContainer.parentElement.id : null"),
+                      parent as? String == expectedParent else { continue }
+                let visible = try await webView.evaluateJavaScript("(() => { const r = [...CSS.highlights.get('booksync-current')][0].getClientRects()[0]; return !!r && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; })()")
+                try #require(visible as? Bool == true)
+                // Synchronize animation frames before capturing the native view.
+                // WK takeSnapshot can return stale tiles despite correct DOM geometry.
+                _ = try await webView.callAsyncJavaScript(
+                    "await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))); return true;",
+                    arguments: [:], in: nil, contentWorld: .page
+                )
+                var drewView = false
+                let image = UIGraphicsImageRenderer(bounds: navigator.view.bounds).image { _ in
+                    drewView = navigator.view.drawHierarchy(in: navigator.view.bounds, afterScreenUpdates: true)
+                }
+                try #require(drewView)
+                let stillVisible = try await webView.evaluateJavaScript("(() => { const r = [...CSS.highlights.get('booksync-current')][0].getClientRects()[0]; return !!r && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; })()")
+                try #require(stillVisible as? Bool == true)
+                Attachment.record(try #require(image.pngData()), named: name)
+                Attachment.record("webView=\(webView.bounds); scroll=\(webView.scrollView.contentOffset); content=\(webView.scrollView.contentSize)", named: name + ".geometry.txt")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        Issue.record("No highlighted fixture WebView to snapshot")
+    }
+
+    private func waitUntil(_ expression: String, in navigator: EPUBNavigatorViewController) async throws {
+        for _ in 0..<150 {
+            if let result = try? await javascript(expression, in: navigator), result as? Bool == true { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        Issue.record("Timed out waiting for rendered fixture state")
+        throw PublicationSessionError.unresolvedSource("fixture-state-timeout")
+    }
+}

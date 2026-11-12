@@ -59,6 +59,8 @@ TASKS.md and the per-task reports; this file defines continuing contributor rule
 - Keep private media and full transcripts out of Git, test fixtures, telemetry,
   crash breadcrumbs, and logs. Use generated or redistributable fixtures; keep
   personal acceptance-test media outside the repository.
+- Keep Readium trace logging disabled for private publications: its JavaScript
+  evaluation traces can include sentence text. Use structured result codes.
 - Validate EPUB archive paths and extraction limits; prevent remote resource
   loads and publication scripts. Reject unsupported/protected media clearly.
 - Keep file fingerprints and processing versions with derived artifacts. Do not

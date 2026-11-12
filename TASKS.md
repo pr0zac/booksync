@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: T00 and T01 complete, 2026-11-12.
+Status: T00–T02 verified; T03 next, 2026-11-12.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -49,7 +49,8 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
 - On-device processing first; no automatic content uploads or initial backend.
 - Durable source locations and original audio timestamps; no global percentage
   matching, silent gap jumping, or background-audio preparation workaround.
-- New fixture/report files listed below are planned outputs, not existing files.
+- File lists describe intended outputs; checked items and linked verification
+  records determine current implementation status.
 
 ## Milestone 0 — Establish feasibility
 
@@ -87,23 +88,32 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Independent review of code/configuration/notices passed with no material
     findings. A minor README status correction was fixed and re-reviewed. Final
     launch-evidence review approved the task commit with no remaining findings.
-  - Evidence: [platform.md](docs/decisions/platform.md).
+  - Commit: `8179114`. Evidence: [platform.md](docs/decisions/platform.md).
 
-- [ ] **T02 — Prove reversible EPUB sentence locations**
+- [x] **T02 — Prove reversible EPUB sentence locations**
   - Depends on: T01. Covers: R03, R05, R07; locator feasibility.
   - Planned files: `BookSync/Publication/`, `BookSyncTests/Publication/`,
     `BookSyncTests/Fixtures/EPUB/`, `docs/decisions/publication.md`.
-  - [ ] Create redistributable EPUB fixtures with chapters, inline markup, Unicode,
+  - [x] Create redistributable EPUB fixtures with chapters, inline markup, Unicode,
     paragraph/sentence boundaries, repeated prose, and a text-only passage.
-  - [ ] Open/render a publication with the candidate navigator; extract reading-order
+  - [x] Open/render a publication with the candidate navigator; extract reading-order
     prose, segment English sentences, and retain original source ranges while
     normalizing separate matching tokens.
-  - [ ] Define sentence IDs, serialized locator/source-range schema, and a publication
+  - [x] Define sentence IDs, serialized locator/source-range schema, and a publication
     adapter contract; prove resolve, navigate, and decorate for a selected sentence.
-  - [ ] Restore the same sentence after text-size/orientation changes and reopening;
+  - [x] Restore the same sentence after text-size/orientation changes and reopening;
     distinguish genuine page navigation from programmatic/repagination events.
   - Acceptance: fixture assertions recover original text and correct repeated-text
     occurrence; device demonstration highlights and restores a sentence reliably.
+  - Verified on Mac, simulator, and physical iPhone 15 Pro / iOS 27.2: EPUB 2/3
+    fixtures, reversible DOM
+    source records, exact repeated-text highlights, actual scene rotation, font
+    reflow, reopening, and user/programmatic event separation. Complete hosted
+    suites: 11 tests passed, 0 failures/skips on each iOS destination. Four final
+    physical-device native reader captures show the correct visible highlights.
+  - Independent review findings were fixed and re-reviewed. The final staged review
+    outcome is recorded in the T02 commit message. Evidence, reproduction commands,
+    and prototype limits: [publication.md](docs/decisions/publication.md).
 
 - [ ] **T03 — Benchmark local timed transcription on long audio**
   - Depends on: T01. Covers: R02, R04, R05; transcription feasibility.
