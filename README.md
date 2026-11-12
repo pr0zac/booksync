@@ -1,0 +1,165 @@
+# BookSync
+
+A personal-use iPhone app for pairing an EPUB with its unabridged English MP3/M4B
+audiobook and keeping reading/listening progress synchronized at sentence level.
+
+**Current state:** T01's native app/test harness is verified: core and hosted
+simulator tests passed, the signed app installed on the iPhone, and the owner
+confirmed its empty-state screen after developer trust. Import, reading,
+playback, transcription, and synchronization are not implemented yet. See
+TASKS.md for subsequent progress.
+
+Read [SPEC.md](SPEC.md), [TASKS.md](TASKS.md), and [AGENTS.md](AGENTS.md) before work.
+The current setup evidence and remaining blockers are in
+[platform.md](docs/decisions/platform.md).
+
+## Project layout
+
+- `BookSync.xcodeproj`: native iPhone app and hosted test target; shared `BookSync`
+  scheme; exact Readium 3.11.1 requirement.
+- `BookSync/App`: minimal SwiftUI entry screen, with no simulated book behavior.
+- `BookSync/Core`: platform-independent validated original-audio time intervals.
+- `BookSyncTests/Core`: Swift Testing checks shared by SwiftPM and the Xcode test
+  target. They check invalid bounds and preserve long-file source timestamps.
+- `Package.swift`: local core library/test package, independently testable on Mac.
+  Readium is iOS-only and belongs to the Xcode project's dependencies instead.
+
+## Requirements and initial setup
+
+Use full Xcode with the iOS SDK, simulator runtime, and device support compatible
+with the testing phone. This checkout currently targets iOS 26.0 and later, iPhone
+only, with Swift 6 language mode. Xcode 27.2 / iOS SDK 27.2 was discovered during
+setup. Installation and the empty-state launch on the owner's phone succeeded.
+
+1. Finish Xcode's first-launch setup and any Apple license review in Xcode. Install
+   an iOS simulator runtime if one is not present.
+2. Open `BookSync.xcodeproj`. Allow package resolution. Readium's direct dependency
+   is pinned to exactly 3.11.1. The checked-in
+   `BookSync.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
+   locks transitive revisions. Preserve it unless deliberately updating dependencies.
+3. For physical-device testing, connect/unlock the phone, trust the Mac, enable
+   Developer Mode if requested, and select your own signing team for the app and
+   test targets. Keep personal settings in ignored `Config/Signing.xcconfig.local`:
+
+   ```xcconfig
+   DEVELOPMENT_TEAM = YOUR_TEAM_ID
+   ```
+
+   The tracked `Config/Signing.xcconfig` optionally includes this local file for
+   both targets. Set an available bundle identifier if `local.booksync.BookSync`
+   conflicts. No team IDs, accounts, or signing credentials are checked in.
+4. Select the shared `BookSync` scheme and your simulator or phone, then run.
+
+Do not use `sudo xcode-select` incidentally. If needed, set a shell-local developer
+directory before the following commands:
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcodebuild -version
+xcodebuild -showsdks
+```
+
+## Core tests on Mac
+
+This command does not resolve Readium or test the iOS app. Cache paths stay inside
+the checkout. It must run in a session that permits SwiftPM's build processes.
+
+```sh
+env CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" \
+  SWIFTPM_MODULECACHE_OVERRIDE="$PWD/.build/swift-cache" \
+  swift test --cache-path .build/cache --config-path .build/config \
+  --security-path .build/security --manifest-cache local --disable-xctest
+```
+
+Expected: the `AudioTimeRangeTests` suite passes, including every invalid-bounds
+case. This suite has passed on the Mac and the simulator. A manifest/sandbox error
+means no assertions ran; request the required execution access before retrying.
+
+## Resolve, build, and test on a simulator
+
+```sh
+xcodebuild -resolvePackageDependencies \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -clonedSourcePackagesDirPath .build/SourcePackages
+
+xcrun simctl list devices available
+```
+
+Set `BOOKSYNC_SIMULATOR_ID` to an available simulator UUID from the command above.
+Then run:
+
+```sh
+xcodebuild -quiet -jobs 2 build \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  CODE_SIGNING_ALLOWED=NO
+
+xcodebuild -quiet -jobs 2 test \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -resultBundlePath LocalReports/SimulatorTests.xcresult \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+Create `LocalReports/` first and use a new result-bundle filename for repeated runs.
+Expected: build/test success and the shared core suite passes on iOS. A simulator
+pass does not establish transcription or background behavior on a real phone.
+
+## Physical-device check
+
+The simplest route is Xcode Run on the connected phone using your signing team.
+Verify the BookSync title and empty-state screen render, then run Product > Test.
+Record actual device/OS and the outcome in `docs/decisions/platform.md`.
+
+For command-line use, first discover a connected device:
+
+```sh
+xcrun devicectl list devices
+```
+
+Use Xcode’s Devices and Simulators window for the Xcode destination identifier,
+and `devicectl` for its CoreDevice identifier; these identifiers may differ. With
+`BOOKSYNC_XCODE_DEVICE_ID`, `BOOKSYNC_COREDEVICE_ID`, and `BOOKSYNC_TEAM_ID` set
+locally, build a signed app:
+
+```sh
+xcodebuild -quiet -jobs 2 build \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination "platform=iOS,id=$BOOKSYNC_XCODE_DEVICE_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  DEVELOPMENT_TEAM="$BOOKSYNC_TEAM_ID"
+
+xcrun devicectl device install app --device "$BOOKSYNC_COREDEVICE_ID" \
+  DerivedData/Build/Products/Debug-iphoneos/BookSync.app
+
+xcrun devicectl device process launch --device "$BOOKSYNC_COREDEVICE_ID" \
+  local.booksync.BookSync
+```
+
+If a different bundle identifier is configured, use it for the launch command.
+Provisioning must already be available; resolve account/signing prompts in Xcode.
+
+## Git and task commits
+
+The owner requires one detailed commit for each completed task. Before committing,
+obtain independent subagent review, fix material findings, rerun affected checks,
+and have the reviewer verify fixes. Include the task ID, delivered behavior,
+verification, review outcome, and limitations in the commit message.
+
+The planning baseline is commit `c523d64`. Work continues on
+`codex/implementation`. Update `TASKS.md` in each task commit; leave incomplete
+tasks unchecked. Build/test tools and Git staging may require an approved command
+outside the workspace sandbox. Obtain that access through the normal approval
+flow; do not change file ownership or bypass an execution policy denial.
+
+`ThirdPartyNotices.md` retains upstream dependency licenses and is bundled in the
+app. Preserve notices and review them when updating resolved dependencies.
+
+Keep private books under the ignored `PrivateMedia/` directory or outside this
+checkout. Build outputs, local reports, signing files, and user-specific Xcode
+state are ignored. Add redistributable fixtures deliberately and record provenance.

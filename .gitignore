@@ -1,0 +1,27 @@
+# Local build and editor state
+.build/
+DerivedData/
+.swiftpm/
+xcuserdata/
+*.xcuserstate
+*.xcresult/
+.DS_Store
+.worktrees/
+
+# Private test inputs and local measurements
+PrivateMedia/
+LocalReports/
+*.epub
+*.mp3
+*.m4b
+# Redistributable fixtures must be added deliberately under this directory.
+!BookSyncTests/Fixtures/**/*.epub
+!BookSyncTests/Fixtures/**/*.mp3
+!BookSyncTests/Fixtures/**/*.m4b
+
+# Signing material and local configuration
+*.p12
+*.mobileprovision
+*.xcconfig.local
+.env
+.env.*

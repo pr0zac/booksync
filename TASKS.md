@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: implementation backlog, 2026-11-12.
+Status: T00 and T01 complete, 2026-11-12.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -59,25 +59,35 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     reviewed for linked requirements, dependency order, scope, and tracking status.
   - This checks off documentation creation only, not owner approval of every
     proposed default or any app functionality.
+  - Commit: `c523d64` — planning baseline.
   - Independent review: T00 staged documents approved after correcting the T03/T04
     no-go dependency; no material findings remain. Local document links and
     `git diff --cached --check` verified before the planning-baseline commit.
 
-- [ ] **T01 — Establish a buildable device test harness**
+- [x] **T01 — Establish a buildable device test harness**
   - Depends on: T00. Covers: platform assumptions; feasibility environment.
   - Planned files: `BookSync.xcodeproj/`, `BookSync/App/BookSyncApp.swift`,
     `BookSyncTests/`, `README.md`, `.gitignore`, `docs/decisions/platform.md`.
-  - [ ] Confirm the installed Xcode/SDK, phone OS, device connection, Developer Mode,
+  - [x] Confirm the installed Xcode/SDK, phone OS, device connection, Developer Mode,
     and signing route. Record any mismatch with the reported device/OS and resolve
     deployment compatibility before hardcoding it. Do not change global tool
     selection incidentally; document local `DEVELOPER_DIR` usage if needed.
-  - [ ] Create the smallest native iPhone app and meaningful unit-test target;
+  - [x] Create the smallest native iPhone app and meaningful unit-test target;
     validate a pure test harness and an actual device launch. Keep signing secrets,
     derived data, and personal media out of source control.
-  - [ ] Pin the candidate EPUB dependency; record its minimum OS/toolchain and
+  - [x] Pin the candidate EPUB dependency; record its minimum OS/toolchain and
     license. Document exact project/scheme/destination build/test commands in README.
   - Acceptance: reproducible simulator build/test and a physical-phone launch;
     actual SDK/compiler/dependency versions and signing limitations recorded.
+  - Progress: core tests, simulator build/tests, final signed-device builds, and
+    physical installation pass. Readium 3.11.1 and its transitive revisions are
+    locked; notices are bundled; personal signing configuration is ignored.
+  - Physical launch: owner trusted the signing account, opened BookSync on the
+    iPhone 15 Pro / iOS 27.2, and confirmed the expected “No books yet” screen.
+  - Independent review of code/configuration/notices passed with no material
+    findings. A minor README status correction was fixed and re-reviewed. Final
+    launch-evidence review approved the task commit with no remaining findings.
+  - Evidence: [platform.md](docs/decisions/platform.md).
 
 - [ ] **T02 — Prove reversible EPUB sentence locations**
   - Depends on: T01. Covers: R03, R05, R07; locator feasibility.

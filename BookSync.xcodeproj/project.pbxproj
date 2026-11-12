@@ -1,0 +1,442 @@
+// !$*UTF8*$!
+{
+	"classes" = {
+	};
+	"objectVersion" = "60";
+	"archiveVersion" = "1";
+	"objects" = {
+		"000000000000000000000006" = {
+			"isa" = "XCLocalSwiftPackageReference";
+			"relativePath" = ".";
+		};
+		"00000000000000000000003F" = {
+			"baseConfigurationReference" = "FE0000000000000000000001";
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"SUPPORTS_MACCATALYST" = "NO";
+				"MARKETING_VERSION" = "0.1.0";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_CFBundleDisplayName" = "BookSync";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_EMIT_LOC_STRINGS" = "YES";
+				"SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD" = "NO";
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "local.booksync.BookSync";
+				"CURRENT_PROJECT_VERSION" = "1";
+			};
+			"name" = "Release";
+		};
+		"00000000000000000000001E" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "000000000000000000000008";
+		};
+		"000000000000000000000047" = {
+			"isa" = "XCConfigurationList";
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+			"buildConfigurations" = (
+				"00000000000000000000003E",
+				"00000000000000000000003F",
+			);
+		};
+		"00000000000000000000002B" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"000000000000000000000016",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"000000000000000000000041" = {
+			"baseConfigurationReference" = "FE0000000000000000000001";
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/BookSync.app/BookSync";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				"PRODUCT_BUNDLE_IDENTIFIER" = "local.booksync.BookSyncTests";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+			};
+			"name" = "Release";
+		};
+		"FE0000000000000000000001" = {
+			"path" = "Config/Signing.xcconfig";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.xcconfig";
+			"sourceTree" = "<group>";
+		};
+		"00000000000000000000000A" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000007";
+			"productName" = "ReadiumShared";
+		};
+		"00000000000000000000003E" = {
+			"baseConfigurationReference" = "FE0000000000000000000001";
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"SUPPORTS_MACCATALYST" = "NO";
+				"MARKETING_VERSION" = "0.1.0";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"INFOPLIST_KEY_UILaunchScreen_Generation" = "YES";
+				"INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				"INFOPLIST_KEY_CFBundleDisplayName" = "BookSync";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"SWIFT_EMIT_LOC_STRINGS" = "YES";
+				"SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD" = "NO";
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "local.booksync.BookSync";
+				"CURRENT_PROJECT_VERSION" = "1";
+			};
+			"name" = "Debug";
+		};
+		"000000000000000000000005" = {
+			"path" = "BookSyncTests.xctest";
+			"isa" = "PBXFileReference";
+			"includeInIndex" = "0";
+			"explicitFileType" = "wrapper.cfbundle";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"000000000000000000000020" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "00000000000000000000000B";
+		};
+		"000000000000000000000033" = {
+			"isa" = "PBXGroup";
+			"sourceTree" = "<group>";
+			"children" = (
+				"000000000000000000000001",
+				"000000000000000000000002",
+				"000000000000000000000003",
+				"000000000000000000000032",
+				"FE0000000000000000000001",
+				"FE0000000000000000000002",
+			);
+		};
+		"000000000000000000000046" = {
+			"isa" = "XCConfigurationList";
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+			"buildConfigurations" = (
+				"00000000000000000000003C",
+				"00000000000000000000003D",
+			);
+		};
+		"00000000000000000000002A" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"FE0000000000000000000003",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"000000000000000000000040" = {
+			"baseConfigurationReference" = "FE0000000000000000000001";
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/BookSync.app/BookSync";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				"PRODUCT_BUNDLE_IDENTIFIER" = "local.booksync.BookSyncTests";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"PRODUCT_NAME" = "$(TARGET_NAME)";
+			};
+			"name" = "Debug";
+		};
+		"00000000000000000000003D" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"CLANG_ENABLE_OBJC_ARC" = "YES";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
+				"SWIFT_COMPILATION_MODE" = "wholemodule";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "26.0";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+				"SDKROOT" = "iphoneos";
+				"SWIFT_VERSION" = "6.0";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"ALWAYS_SEARCH_USER_PATHS" = "NO";
+			};
+			"name" = "Release";
+		};
+		"000000000000000000000004" = {
+			"path" = "BookSync.app";
+			"isa" = "PBXFileReference";
+			"includeInIndex" = "0";
+			"explicitFileType" = "wrapper.application";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"000000000000000000000032" = {
+			"isa" = "PBXGroup";
+			"name" = "Products";
+			"children" = (
+				"000000000000000000000004",
+				"000000000000000000000005",
+			);
+			"sourceTree" = "<group>";
+		};
+		"00000000000000000000003C" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"ONLY_ACTIVE_ARCH" = "YES";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG $(inherited)";
+				"DEBUG_INFORMATION_FORMAT" = "dwarf";
+				"TARGETED_DEVICE_FAMILY" = "1";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"ENABLE_TESTABILITY" = "YES";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ALWAYS_SEARCH_USER_PATHS" = "NO";
+				"SDKROOT" = "iphoneos";
+				"SWIFT_VERSION" = "6.0";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "26.0";
+				"CLANG_ENABLE_OBJC_ARC" = "YES";
+			};
+			"name" = "Debug";
+		};
+		"000000000000000000000003" = {
+			"path" = "BookSyncTests/Core/AudioTimeRangeTests.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"000000000000000000000009" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000006";
+			"productName" = "BookSyncCore";
+		};
+		"000000000000000000000016" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "000000000000000000000003";
+		};
+		"000000000000000000000029" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"00000000000000000000001E",
+				"00000000000000000000001F",
+				"000000000000000000000020",
+				"000000000000000000000021",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"000000000000000000000051" = {
+			"productType" = "com.apple.product-type.bundle.unit-test";
+			"productReference" = "000000000000000000000005";
+			"buildConfigurationList" = "000000000000000000000048";
+			"packageProductDependencies" = (
+				"000000000000000000000009",
+			);
+			"productName" = "BookSyncTests";
+			"isa" = "PBXNativeTarget";
+			"buildPhases" = (
+				"00000000000000000000002B",
+				"00000000000000000000002C",
+				"00000000000000000000002D",
+			);
+			"dependencies" = (
+				"00000000000000000000005B",
+			);
+			"name" = "BookSyncTests";
+			"buildRules" = (
+			);
+		};
+		"000000000000000000000008" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000006";
+			"productName" = "BookSyncCore";
+		};
+		"000000000000000000000002" = {
+			"path" = "BookSync/App/ContentView.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"000000000000000000000064" = {
+			"buildConfigurationList" = "000000000000000000000046";
+			"packageReferences" = (
+				"000000000000000000000006",
+				"000000000000000000000007",
+			);
+			"targets" = (
+				"000000000000000000000050",
+				"000000000000000000000051",
+			);
+			"developmentRegion" = "en";
+			"knownRegions" = (
+				"en",
+				"Base",
+			);
+			"isa" = "PBXProject";
+			"compatibilityVersion" = "Xcode 14.0";
+			"productRefGroup" = "000000000000000000000032";
+			"projectDirPath" = "";
+			"attributes" = {
+				"BuildIndependentTargetsInParallel" = "YES";
+				"TargetAttributes" = {
+					"000000000000000000000051" = {
+						"TestTargetID" = "000000000000000000000050";
+						"CreatedOnToolsVersion" = "27.2";
+					};
+					"000000000000000000000050" = {
+						"CreatedOnToolsVersion" = "27.2";
+					};
+				};
+				"LastUpgradeCheck" = "2720";
+			};
+			"hasScannedForEncodings" = "0";
+			"projectRoot" = "";
+			"mainGroup" = "000000000000000000000033";
+		};
+		"000000000000000000000015" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "000000000000000000000002";
+		};
+		"00000000000000000000002D" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"00000000000000000000005B" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "000000000000000000000050";
+			"targetProxy" = "00000000000000000000005A";
+		};
+		"000000000000000000000028" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"000000000000000000000014",
+				"000000000000000000000015",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"000000000000000000000022" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "000000000000000000000009";
+		};
+		"000000000000000000000050" = {
+			"productType" = "com.apple.product-type.application";
+			"productReference" = "000000000000000000000004";
+			"buildConfigurationList" = "000000000000000000000047";
+			"packageProductDependencies" = (
+				"000000000000000000000008",
+				"00000000000000000000000A",
+				"00000000000000000000000B",
+				"00000000000000000000000C",
+			);
+			"productName" = "BookSync";
+			"isa" = "PBXNativeTarget";
+			"buildPhases" = (
+				"000000000000000000000028",
+				"000000000000000000000029",
+				"00000000000000000000002A",
+			);
+			"dependencies" = (
+			);
+			"name" = "BookSync";
+			"buildRules" = (
+			);
+		};
+		"000000000000000000000001" = {
+			"path" = "BookSync/App/BookSyncApp.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"00000000000000000000001F" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "00000000000000000000000A";
+		};
+		"000000000000000000000007" = {
+			"isa" = "XCRemoteSwiftPackageReference";
+			"repositoryURL" = "https://github.com/readium/swift-toolkit.git";
+			"requirement" = {
+				"kind" = "exactVersion";
+				"version" = "3.11.1";
+			};
+		};
+		"00000000000000000000000C" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000007";
+			"productName" = "ReadiumNavigator";
+		};
+		"000000000000000000000014" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "000000000000000000000001";
+		};
+		"000000000000000000000048" = {
+			"isa" = "XCConfigurationList";
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+			"buildConfigurations" = (
+				"000000000000000000000040",
+				"000000000000000000000041",
+			);
+		};
+		"00000000000000000000002C" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"000000000000000000000022",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"00000000000000000000005A" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "000000000000000000000064";
+			"remoteGlobalIDString" = "000000000000000000000050";
+			"remoteInfo" = "BookSync";
+			"proxyType" = "1";
+		};
+		"00000000000000000000000B" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"package" = "000000000000000000000007";
+			"productName" = "ReadiumStreamer";
+		};
+		"000000000000000000000021" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "00000000000000000000000C";
+		};
+		"FE0000000000000000000002" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "net.daringfireball.markdown";
+			"path" = "ThirdPartyNotices.md";
+			"sourceTree" = "<group>";
+		};
+		"FE0000000000000000000003" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "FE0000000000000000000002";
+		};
+	};
+	"rootObject" = "000000000000000000000064";
+}

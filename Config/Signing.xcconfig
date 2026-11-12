@@ -1,0 +1,2 @@
+// Optional per-machine signing, shared by app and hosted tests.
+#include? "Signing.xcconfig.local"
