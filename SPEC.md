@@ -132,6 +132,10 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   quotes, whitespace, inline markup, and paragraphs spanning elements.
 - Store locations independently of pagination, font size, theme, or orientation.
   Navigation and highlighting must resolve back into the actual publication.
+- Preserve semantic letters supplied by inline image drop caps, with reversible
+  source provenance and consistent rendering. Do not append ordinary illustration
+  alt text to reading-order prose. Version extraction changes and invalidate
+  incompatible derived indexes/maps.
 - A settled user page change while in read mode makes the first fully visible
   sentence the reading anchor. Opening a book, repagination, restoring a location,
   or programmatic movement must not create new reading progress by itself.
@@ -184,6 +188,16 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   acoustic boundary accuracy. Any acoustic refinement needs separate bounded
   evidence, versioning, evaluation and physical-device validation. See the
   [local timing assessment](docs/decisions/local-timing-alternative.md).
+- T04B's source-verified acoustic endpoint prototype also has no accepted route:
+  the frozen full-book comparison reaches95% coverage for Oz while Alice/Pride
+  remain below target. The next assessment distinguishes contextual sentence
+  association from exact word correspondence, with explicit substitution/tokenization
+  and true-insertion rules bounded by source/sequence evidence. It preserves the
+  confirmed internal-pause
+  behavior and distinguishes inferred continuity from word timing. Its source/
+  uncertainty rules need a separate reviewed protocol; no accuracy target or
+  privacy requirement changes. See the
+  [acoustic assessment](docs/decisions/acoustic-boundaries.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
   held-out passages. Preserve timing resolution limitations in the report.

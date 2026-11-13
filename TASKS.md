@@ -1,7 +1,7 @@
 # BookSync implementation task list
 
-Status: T00–T04A task deliverables complete; T04 and T04A have no-go results.
-T04B is the next feasibility task, 2026-11-13. See Git history for separate
+Status: T00–T04, T04A and T04B deliverables complete; feasibility has no-go results.
+T02A then T04C are the next feasibility tasks, 2026-11-13. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -267,35 +267,100 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: explicit evidence-based route decision. T05 and synchronized product
     work remain blocked until a route actually meets the feasibility gate.
 
-- [ ] **T04B — Evaluate bounded acoustic sentence-boundary refinement**
+- [x] **T04B — Evaluate bounded acoustic sentence-boundary refinement**
   - Depends on: T04A no-go. Covers: R05, R07 and unchanged SPEC §7.
-  - Proposed direction: acoustic cues can refine timing only after unique source
-    correspondence. Isolated VAD/energy probes are diagnostics, not admitted maps;
-    their main/quiet point counts are not sentence accuracy. No app dependency
-    is selected yet. See the next proposal in
-    `docs/decisions/local-timing-alternative.md`.
-  - [ ] Freeze/review one bounded development policy using first/last matched source
+  - Completed bounded source-edge proposal experiment. Reconstructed
+    v4 matches/admission exactly reproduce all three baseline maps. Pre-scoring
+    review caught repeated-suffix ambiguity; actual source-token offsets now
+    gate complete original units (12 focused checks passed after a failing
+    regression). Canonical provenance/map pins replace self-declared identity.
+    First frozen development run:28/28 correct,0 wrong,28/28 original seek starts
+    within two seconds,0/8 quiet lookups. It recovers Alice009/012 while preserving
+    the original26 successes. Independent review reproduced all577 proposals.
+    Full-book native Mac features completed205 windows with checkpoint reuse;
+    a reviewed cleanup variant preserves every feature byte and reduces observed
+    Mac memory. Full-book replay remains56/62 Alice, improves Oz to59/62 and
+    Pride to58/62; only Oz meets95% coverage. No new sampled quiet lookup or
+    failed/unavailable book is hidden. **No accepted route; T05 stays blocked.**
+  - Evidence: [acoustic-boundaries.md](docs/decisions/acoustic-boundaries.md).
+    The205 native Mac windows have byte-identical features before/after cleanup;
+    fresh run peak RSS42237952 bytes, final footprint31818400 bytes,68.47-second
+    resumed command plus0.54-second first-window command. These are not phone
+    measurements. All34 Python proposal/finalization checks and12 native source
+    checks pass after their authored failing regressions. App source/dependencies
+    remain unchanged; no new physical/runtime build claim is needed for this
+    documentation-only task commit. Independent source/protocol/result reviews
+    and exact four-document review found no material findings; final status/
+    reproduction-wording/source-diagnosis edits receive follow-up review before
+    the separate task commit.
+  - [x] Freeze/review one bounded development policy using first/last matched source
     words, original PCM clocks and explicit typed acoustic evidence. Preserve
     original ASR timing, source-first/coverage evidence and internal-pause behavior.
     Veto competing narration, untimed/unresolved regions and ambiguous support;
     impose work/storage/cancellation limits. No label edits or blind padding.
-  - [ ] Evaluate all36 existing development cases, negatives and prior successes;
+  - [x] Evaluate all36 existing development cases, negatives and prior successes;
     retain every failed case and exact assets/configuration/output provenance.
     Do not select thresholds by sweeping the reused held-out labels.
-  - [ ] If supported, integrate a separately versioned bounded native stage and
-    test the physical phone offline, cancellation/resume, long input and memory/
-    disk/thermal behavior. Freeze end-to-end ownership/context policy before the
-    unchanged-label three-pair comparison; disclose prior diagnostic use.
-  - [ ] Record either an accepted route meeting every unchanged gate or a measured
+  - [x] Decide whether app integration is supported. **It is not:** the separately
+    frozen full-book native Mac policy fails two pairs before app integration.
+    Physical offline/cancellation/resume/resource checks remain required for any
+    future promising route; no device work is claimed for this candidate.
+  - [x] Record either an accepted route meeting every unchanged gate or a measured
     no-go with a concrete next local/service proposal. Independently review the
     exact change and make this task's separate detailed commit.
   - Acceptance: reproducible route decision; T05 stays blocked without a feasible
     route, regardless of probe scores or synthetic test success.
 
+- [ ] **T02A — Preserve inline image drop caps in indexed prose**
+  - Depends on: T02 and T04B's measured source discrepancy. Covers: R03, R05.
+  - Evidence: Pride reserve002 begins with image `alt="W"` followed by `HEN`;
+    the native index loses the initial letter, causing an avoidable source-first
+    mismatch. Ordinary illustration alt text must not be injected into prose.
+  - [ ] Reproduce with a generated EPUB regression; define a conservative semantic
+    drop-cap rule, retain actual canonical DOM/source provenance, and preserve
+    rendering/navigation/highlight behavior. Reject unsupported/ambiguous cases
+    rather than inventing source characters or text-node offsets.
+  - [ ] Version the index/normalization change and invalidate incompatible maps.
+    Keep owner label bytes unchanged. If sentence IDs/signatures change, derive
+    a separately recorded evaluation view only through proven source-locator
+    identity; preserve all times, roles, counts and historical split exclusions.
+    Fail non-bijective/ambiguous migrations explicitly.
+  - [ ] Verify extraction/mapping and generated-publication rendering/restoration;
+    distinguish simulator/device results, rebuild public indexes, independently
+    review the exact change and make this task's own detailed commit.
+  - Acceptance: correct semantic first word with reversible source mapping;
+    no stale-map reuse or hidden annotation edits. Phone route proof remains
+    required before unlocking T05.
+
+- [ ] **T04C — Evaluate contextual sentence association and intervals**
+  - Depends on: T04B no-go and T02A. Covers: R05, R07 and unchanged SPEC §7.
+  - Proposed direction: distinguish contextual sentence assignment from exact
+    word correspondence and timing. Three internal misses contain unmatched ASR
+    substitutions/tokenization differences, not empty pauses. Explicitly qualify
+    such associations while retaining true insertions/unknown material as gaps.
+    The owner's internal-pause behavior remains confirmed; source/segment rules
+    need a separate reviewed protocol.
+  - [ ] Diagnose remaining misses by actual source positions, ASR segment/observation
+    and original timing. Distinguish internal gaps, uncertain source material,
+    unsupported edges and fully unmatched sentences without relabeling samples.
+  - [ ] Freeze/review one bounded sentence-interval policy using independently
+    matched source evidence. Preserve first-word/coverage/seek times and separate
+    typed inferred continuity. Untimed/uncertain/extra/foreign content must veto
+    unsupported bridges; no ratios, blind padding or threshold sweep on old labels.
+  - [ ] Evaluate every unchanged development main/negative case and preserve prior
+    successes, failures, labels and provenance. If justified, freeze/review the
+    full-book context/ownership policy before the reused three-pair comparison.
+  - [ ] Integrate and validate a promising route on the physical phone with offline,
+    long-input, cancellation/resume, source-locator and resource evidence; otherwise
+    document a reproducible no-go and concrete next local/service proposal.
+  - [ ] Independently review the exact change, update SPEC/TASKS/report and make
+    this task's separate detailed commit. T05 remains blocked without a route
+    satisfying every unchanged feasibility criterion.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04B with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04C with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

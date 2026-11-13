@@ -22,11 +22,14 @@ Apple-timestamp candidate and its bounded improvement both fail held-out sentenc
 coverage. T04A's isolated CTC comparison and typed internal sentence continuity
 also fall short; WhisperKit's earlier development comparison was insufficient.
 Brief internal pauses can now be represented separately from original word
-timing in experimental maps. Acoustic sentence-boundary refinement is the next
-assessment; no synchronized product route is accepted. The main app milestones
+timing in experimental maps. T04B's acoustic boundary prototype improves Oz to
+the coverage target, while Alice and Pride still fall short. Contextual sentence
+association and intervals are the next assessment; no synchronized product route is
+accepted. The main app milestones
 remain gated. See
 [alignment-feasibility.md](docs/reports/alignment-feasibility.md),
 [local-timing-alternative.md](docs/decisions/local-timing-alternative.md),
+[acoustic-boundaries.md](docs/decisions/acoustic-boundaries.md),
 [transcription.md](docs/decisions/transcription.md)
 and the [benchmark record](docs/reports/transcription-benchmark.md).
 
