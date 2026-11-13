@@ -1,7 +1,8 @@
 # BookSync implementation task list
 
-Status: T00–T04 task deliverables complete; T04 has a no-go result. T04A is the next
-feasibility task,2026-11-13. See Git history for separate detailed task commits.
+Status: T00–T04A task deliverables complete; T04 and T04A have no-go results.
+T04B is the next feasibility task, 2026-11-13. See Git history for separate
+detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -215,33 +216,86 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: reproducible report and explicit evidence-based decision. Main app
     milestones remain blocked if there is no accepted feasible processing route.
 
-- [ ] **T04A — Evaluate local acoustic timing after verified text matching**
+- [x] **T04A — Evaluate local timing and verified sentence continuity**
   - Depends on: completed T04 no-go. Covers: R05 and the unchanged SPEC §7 gate.
+  - Owner clarification: keep the current sentence highlighted during brief pauses
+    within it. Saved labels and previous scores remain unchanged. A0.5-second
+    continuity limit is an experimental development default, not an owner choice.
+  - Pinned CTC Core ML development baseline:6/28 main,0 wrong,6/6 start timing;
+    14 ambiguous and11 unsupported-character whole-case failures. Its0/8 quiet
+    false-map count includes six unavailable cases. Independent recomputation
+    passed; this configuration is not selected for app integration. Full frozen
+    source/object snapshots are preserved before further core changes.
   - Deliverable: bounded development experiment, provider/timing contract updates
     where justified, and a report in `docs/decisions/local-timing-alternative.md`.
-  - [ ] Verify and pin a local acoustic alignment candidate and its license/assets;
+  - Continuity development:26/28 correct,0 wrong,26/26 starts within two seconds,
+    0/8 quiet lookups;665 typed bridges preserve all original timed spans, starts
+    and source coverage. The frozen unchanged-label comparison remains56/62,
+    58/62,57/62 main. Voice-absence lookups are separated as timed3/7/6 and
+    continuity1/0/0 for Alice/Oz/Pride; label bytes/formulas are unchanged.
+    **No accepted route; every pair still fails95% coverage.**
+  - Verification:135 Mac tests passed after six deliberate guard mutations each
+    failed its intended assertion and exact source restoration. Fresh final Mac
+    suite135 passed. Unsigned iOS Release build and simulator app/hosted-test
+    compilation passed; no new v4 simulator/physical-phone execution is claimed.
+    Independent source/protocol review, score/probe recomputation and exact
+    full16-file review found no material issue. A report wording correction
+    clarifies failed CTC cases retain empty maps; completion/documentation edits
+    receive follow-up review before this task's separate commit.
+  - [x] Verify and pin a local acoustic alignment candidate and its license/assets;
     assess fixed-input Core ML English CTC alignment before adding an app SDK.
-  - [ ] Preserve original media time and native source IDs; only attempt source-text
+  - [x] Preserve original media time and native source IDs; only attempt source-text
     alignment after independent unique book correspondence. Bound model buffers,
     text/context sizes, alignment work and checkpoints. Silence, omitted words and
     mismatched books must retain explicit unsupported/uncertain output.
-  - [ ] Freeze one development protocol/configuration and evaluate every existing
+  - [x] Evaluate a separately versioned, typed continuity span between consecutive
+    source/audio words in the same observation and trusted sentence. Final untimed/
+    unresolved exclusions veto the whole bridge. Continuity contributes no word
+    coverage or first-word/seek-start evidence. Report original timed-unit results
+    separately, including unchanged voice-absence labels and continuity lookups.
+  - [x] Freeze one development protocol/configuration and evaluate every existing
     main/negative sample; retain failed configurations and exact provenance. No
     label edits, hidden time padding or threshold search on held-out results.
-  - [ ] If development supports integration, verify the alternative on the physical
-    phone offline, with cancellation/resume and bounded memory/disk/thermal evidence;
-    freeze the full-book policy and evaluate all unchanged held-out labels. Disclose
-    their prior diagnostic use; do not describe this as a fresh blind hold-out.
-  - [ ] Record an accepted route under the unchanged three-pair/long-phone gate,
+  - [x] Decide whether development supports phone integration. **It does not:**
+    no new model/phone stage is integrated or claimed. The frozen full-book
+    continuity policy was compared diagnostically to all unchanged labels, with
+    prior use disclosed. Physical offline/resume/resource verification remains
+    required for any future candidate that supports integration.
+  - [x] Record an accepted route under the unchanged three-pair/long-phone gate,
     or a reproducible no-go and scoped next proposal. Update SPEC/TASKS together
     for changed design assumptions. Obtain independent review before its own commit.
   - Acceptance: explicit evidence-based route decision. T05 and synchronized product
     work remain blocked until a route actually meets the feasibility gate.
 
+- [ ] **T04B — Evaluate bounded acoustic sentence-boundary refinement**
+  - Depends on: T04A no-go. Covers: R05, R07 and unchanged SPEC §7.
+  - Proposed direction: acoustic cues can refine timing only after unique source
+    correspondence. Isolated VAD/energy probes are diagnostics, not admitted maps;
+    their main/quiet point counts are not sentence accuracy. No app dependency
+    is selected yet. See the next proposal in
+    `docs/decisions/local-timing-alternative.md`.
+  - [ ] Freeze/review one bounded development policy using first/last matched source
+    words, original PCM clocks and explicit typed acoustic evidence. Preserve
+    original ASR timing, source-first/coverage evidence and internal-pause behavior.
+    Veto competing narration, untimed/unresolved regions and ambiguous support;
+    impose work/storage/cancellation limits. No label edits or blind padding.
+  - [ ] Evaluate all36 existing development cases, negatives and prior successes;
+    retain every failed case and exact assets/configuration/output provenance.
+    Do not select thresholds by sweeping the reused held-out labels.
+  - [ ] If supported, integrate a separately versioned bounded native stage and
+    test the physical phone offline, cancellation/resume, long input and memory/
+    disk/thermal behavior. Freeze end-to-end ownership/context policy before the
+    unchanged-label three-pair comparison; disclose prior diagnostic use.
+  - [ ] Record either an accepted route meeting every unchanged gate or a measured
+    no-go with a concrete next local/service proposal. Independently review the
+    exact change and make this task's separate detailed commit.
+  - Acceptance: reproducible route decision; T05 stays blocked without a feasible
+    route, regardless of probe scores or synthetic test success.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04 and T04A with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04B with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

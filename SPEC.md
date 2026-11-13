@@ -177,6 +177,13 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   failure; the targets below remain unchanged. See the
   [feasibility record](docs/reports/alignment-feasibility.md). This measured
   constraint is not an owner decision to use a service or relax accuracy.
+- The T04A local timing/continuity assessment also has no accepted route: its
+  tested CTC policy fails development coverage, and typed internal continuity
+  leaves all three pairs below95% on the unchanged-label comparison. Sentence
+  continuity implements the clarified pause behavior but does not establish
+  acoustic boundary accuracy. Any acoustic refinement needs separate bounded
+  evidence, versioning, evaluation and physical-device validation. See the
+  [local timing assessment](docs/decisions/local-timing-alternative.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
   held-out passages. Preserve timing resolution limitations in the report.
@@ -219,6 +226,12 @@ supports it. Progress can move backward; it is not the maximum ever reached.
 - In listen mode with the reader visible, highlight the trusted current sentence
   and turn pages as necessary. Update from actual player time, including seeks,
   skips, and rate changes. Do not show word-level karaoke effects.
+- Keep the current sentence highlighted through brief pauses within that sentence
+  (owner-confirmed clarification). A versioned, bounded continuity rule may connect
+  verified neighboring parts of the same sentence. Such continuity adds no source
+  coverage or precise seek-start evidence and must remain distinguishable from
+  original timed speech units. It must not bridge uncertain/excluded material,
+  extra narration, or different sentences.
 - Manual page browsing during playback temporarily suspends following, while
   audio retains authority. Show **Return to narration**. Choosing **Continue from
   this sentence** pauses playback and changes to read authority explicitly.

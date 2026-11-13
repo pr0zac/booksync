@@ -19,8 +19,11 @@ T04's feasibility experiment completed with a no-go result: three public pairs
 have complete phone transcripts,
 reopenable maps, and completed independent listening labels. The first frozen
 Apple-timestamp candidate and its bounded improvement both fail held-out sentence
-coverage. A further isolated WhisperKit development-excerpt comparison also fell
-short; local acoustic timing is the next experiment. The main app milestones
+coverage. T04A's isolated CTC comparison and typed internal sentence continuity
+also fall short; WhisperKit's earlier development comparison was insufficient.
+Brief internal pauses can now be represented separately from original word
+timing in experimental maps. Acoustic sentence-boundary refinement is the next
+assessment; no synchronized product route is accepted. The main app milestones
 remain gated. See
 [alignment-feasibility.md](docs/reports/alignment-feasibility.md),
 [local-timing-alternative.md](docs/decisions/local-timing-alternative.md),
@@ -106,11 +109,32 @@ env CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" \
   --security-path .build/security --manifest-cache local --disable-xctest
 ```
 
-Expected: core intervals/windows, audio decoding, source indexing, and canonical
-HTML suites pass.
+Expected: core intervals/windows, audio decoding, source indexing, canonical
+HTML, alignment/evaluation and CLI artifact suites pass.
 A manifest/sandbox error means no assertions ran; request the required execution
 access before retrying. The hosted simulator/device tests additionally exercise
 the actual EPUB navigator; pure test success does not establish rendering.
+
+## Compile app and hosted tests without signing
+
+These commands compile the Release iPhone app and Debug simulator test bundle.
+They do not install or run either build on a device or simulator.
+
+```sh
+xcodebuild -quiet -jobs 2 build -configuration Release \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath DerivedData/T04A-Release \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  CODE_SIGNING_ALLOWED=NO
+
+xcodebuild -quiet -jobs 2 build-for-testing \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination 'generic/platform=iOS Simulator' \
+  -derivedDataPath DerivedData/T04A-Simulator \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  CODE_SIGNING_ALLOWED=NO
+```
 
 ## Resolve, build, and test on a simulator
 

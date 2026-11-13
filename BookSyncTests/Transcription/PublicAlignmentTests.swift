@@ -23,6 +23,10 @@ struct PublicAlignmentTests {
             let map = try AlignmentMap.decode(data,expected:report.provenance,index:index)
             #expect(map.sentences.count == report.trustedSentences)
             #expect(map.spans.count == report.timedSpans)
+            #expect(report.schema == 3)
+            #expect(report.continuityPolicy == SentenceContinuityPolicy.version)
+            #expect(report.originalTimedSpans == map.spans.filter{$0.kind == .timedUnit}.count)
+            #expect(report.sentenceContinuitySpans == map.spans.filter{$0.kind == .sentenceContinuity}.count)
             #expect(report.provenance.bookSHA256 == (try FileFingerprint.sha256(URL.cachesDirectory.appending(path:try #require(sample.bookFilename)))))
             #expect(report.provenance.audioSHA256 == (try FileFingerprint.sha256(URL.cachesDirectory.appending(path:sample.filename))))
         }

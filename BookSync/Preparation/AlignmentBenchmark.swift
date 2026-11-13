@@ -10,10 +10,13 @@ struct AlignmentBenchmarkReport: Codable, Sendable {
     let algorithm: String
     let assembly: String
     let pipeline: String
+    let continuityPolicy: String?
     let provenance: AlignmentProvenance
     let sourceSentences: Int
     let trustedSentences: Int
     let timedSpans: Int
+    let originalTimedSpans: Int?
+    let sentenceContinuitySpans: Int?
     let processedWindows: Int
     let exactTokenPairs: Int
     let ambiguousWindows: Int
@@ -94,9 +97,12 @@ enum AlignmentBenchmark {
         let resources = sampler.finish()
         let id = UUID().uuidString, relative = "AlignmentArtifacts/\(id)"
         let result = work.result
-        let report = AlignmentBenchmarkReport(schema:2,mode:sample.rawValue,algorithm:AnchoredWindowMatcher.version,
-            assembly:SentenceEvidenceAccumulator.version,pipeline:AlignmentPipeline.version,provenance:result.map.provenance,
+        let report = AlignmentBenchmarkReport(schema:3,mode:sample.rawValue,algorithm:AnchoredWindowMatcher.version,
+            assembly:SentenceEvidenceAccumulator.version,pipeline:AlignmentPipeline.version,
+            continuityPolicy:SentenceContinuityPolicy.version,provenance:result.map.provenance,
             sourceSentences:work.sentenceCount,trustedSentences:result.map.sentences.count,timedSpans:result.map.spans.count,
+            originalTimedSpans:result.map.spans.filter{$0.kind == .timedUnit}.count,
+            sentenceContinuitySpans:result.map.spans.filter{$0.kind == .sentenceContinuity}.count,
             processedWindows:result.processedWindows,exactTokenPairs:result.exactTokenPairs,ambiguousWindows:result.ambiguousWindows,windowReasons:result.windowReasons,sourceAlignedBoundaries:result.sourceAlignedBoundaries,
             nativeEPUBIndexingSeconds:work.nativeIndexSeconds,verificationAndIndexingSeconds:work.verificationSeconds,matchingSeconds:work.matchingSeconds,
             wallSecondsBeforePublishing:seconds(start.duration(to:.now)),serializedMapBytes:work.map.count,

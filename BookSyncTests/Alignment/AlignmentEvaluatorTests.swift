@@ -1,8 +1,35 @@
 import BookSyncCore
+import Foundation
 import Testing
 @testable import BookSyncAlignment
 
 struct AlignmentEvaluatorTests {
+    @Test("Reports preserve voice-absence labels and separate original timing from within-sentence continuity")
+    func continuityReporting() throws {
+        let index=try BookAnchorIndex(sentences:[AlignmentSentence(id:"s1",chapter:"one",words:["one two three four five"])])
+        let p=try map().provenance
+        let map=try AlignmentMap(provenance:p,index:index,sentences:[SentenceTiming(sentenceID:"s1",start:2,matchedWords:5,totalWords:5)],spans:[
+            AudioSentenceSpan(sentenceID:"s1",range:AudioTimeRange(start:2,end:2.2)),
+            AudioSentenceSpan(sentenceID:"s1",range:AudioTimeRange(start:2.2,end:2.4),kind:.sentenceContinuity),
+            AudioSentenceSpan(sentenceID:"s1",range:AudioTimeRange(start:2.4,end:2.6))])
+        let truth=try EvaluationLabelSet(pairID:"synthetic",bookSHA256:p.bookSHA256,audioSHA256:p.audioSHA256,sourceIndexSignature:p.sourceIndexSignature,audioDuration:10,split:.development,method:.synthetic,anchors:[
+            EvaluationAnchor(id:"timed",role:.mainNarration,stratum:.beginning,sampleTime:2.1,sentenceID:"s1",sentenceStart:2),
+            EvaluationAnchor(id:"continuity",role:.mainNarration,stratum:.beginning,sampleTime:2.3,sentenceID:"s1",sentenceStart:2),
+            EvaluationAnchor(id:"quiet",role:.audioOnly,stratum:.beginning,sampleTime:2.35,sentenceID:nil,sentenceStart:nil)],gaps:[AudioTimeRange(start:2.32,end:2.38)])
+        let result=try AlignmentEvaluator.evaluate(map:map,labels:truth)
+        let report=try #require(JSONSerialization.jsonObject(with:JSONEncoder().encode(result)) as? [String:Any])
+        #expect(report["correctTrustedTimedUnit"] as? Int == 1)
+        #expect(report["correctTrustedContinuity"] as? Int == 1)
+        #expect(report["falseAudioOnlyTimedUnit"] as? Int == 0)
+        #expect(report["falseAudioOnlyContinuity"] as? Int == 1)
+        #expect(result.falseAudioOnly == 1)
+        #expect(result.correctTrusted == 2)
+        #expect(result.trustedMainNarrationTimedUnit == 1)
+        #expect(result.trustedMainNarrationContinuity == 1)
+        #expect(result.timedUnitGapOverlapSeconds == 0)
+        #expect(abs(result.continuityGapOverlapSeconds-0.06)<1e-9)
+        #expect(truth.anchors.last?.role == .audioOnly)
+    }
     private func map() throws -> AlignmentMap {
         let index = try BookAnchorIndex(sentences:[AlignmentSentence(id:"s1",chapter:"one",words:["one two three four five"]),
                                                  AlignmentSentence(id:"s2",chapter:"two",words:["six seven eight nine ten"])])

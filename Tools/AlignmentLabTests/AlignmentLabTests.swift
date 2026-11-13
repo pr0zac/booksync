@@ -14,7 +14,7 @@ struct AlignmentLabTests {
         let labels: Data
         let book: Data
     }
-    private func fixture() async throws -> Fixture {
+    private func fixture(splitUnits:Bool = false) async throws -> Fixture {
         let root = FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
         do {
@@ -36,7 +36,10 @@ struct AlignmentLabTests {
             try JSONEncoder().encode(manifest).write(to:root.appending(path:"checkpoints/manifest.json"))
             let window = try #require(TranscriptionWindows.plan(duration:duration).first)
             let range = try AudioTimeRange(start:0.5,end:1.5)
-            let segment = TranscriptSegment(text:text,range:range,runs:[TranscriptUnit(text:text,range:range)])
+            let runs = splitUnits ? try text.split(separator:" ").enumerated().map { i,word in
+                TranscriptUnit(text:String(word),range:try AudioTimeRange(start:0.5+Double(i)*0.05,end:0.525+Double(i)*0.05))
+            } : [TranscriptUnit(text:text,range:range)]
+            let segment = TranscriptSegment(text:text,range:range,runs:runs)
             try await store.write(WindowTranscript(window:window,inputRange:window.decoded,segments:[segment]))
             // Intentional whitespace/newline must survive label snapshotting exactly.
             let labels = Data("""
@@ -57,7 +60,7 @@ struct AlignmentLabTests {
     }
     @Test("Evaluation publication preserves exact label bytes and reports their provenance")
     func snapshot() async throws {
-        let f = try await fixture()
+        let f = try await fixture(splitUnits:true)
         defer { try? FileManager.default.removeItem(at:f.root) }
         try await AlignmentLab.run(f.job)
         #expect(try Data(contentsOf:f.root.appending(path:"result/labels.json")) == f.labels)
@@ -68,6 +71,11 @@ struct AlignmentLabTests {
         #expect(report["labelsSHA256"] as? String == hash)
         #expect(report["annotationProtocol"] as? String == "synthetic")
         #expect(report["correctSentenceCoverage"] as? Double == 1)
+        #expect(report["schema"] as? Int == 3)
+        #expect(report["timedSpans"] as? Int == 29)
+        #expect(report["originalTimedSpans"] as? Int == 15)
+        #expect(report["sentenceContinuitySpans"] as? Int == 14)
+        #expect(report["continuityPolicy"] as? String == SentenceContinuityPolicy.version)
         let evaluation = try #require(report["evaluation"] as? [String:Any])
         #expect(evaluation["eligibleHeldOutLabels"] as? Bool == false)
         #expect(try FileManager.default.contentsOfDirectory(atPath:f.root.path).filter { $0.hasPrefix(".alignment-staging-") }.isEmpty)

@@ -11,7 +11,7 @@ public struct AlignmentPipelineResult: Sendable {
 }
 
 public enum AlignmentPipeline {
-    public static let version = "cut-local-source-consensus-window-admission-v3"
+    public static let version = "same-sentence-continuity-window-admission-v4"
     public static func run(index: BookAnchorIndex, provenance: AlignmentProvenance, store: TranscriptCheckpointStore) async throws -> AlignmentPipelineResult {
         try Task.checkCancellation()
         guard store.identity == provenance.transcriptIdentity else { throw AlignmentError.incompatibleArtifacts }
@@ -45,7 +45,12 @@ public enum AlignmentPipeline {
             if lower < upper {
                 let match = currentMatch
                 reasons[match.reason.rawValue,default:0] += 1
-                try assembly.add(match,admitted:AudioTimeRange(start:lower,end:upper))
+                let vetoes: [AudioTimeRange] = try current.segments.compactMap { segment in
+                    guard segment.untimedCharacters > 0 else { return nil }
+                    let start = max(0,segment.range.start), end = min(provenance.audioDuration,segment.range.end)
+                    return start < end ? try AudioTimeRange(start:start,end:end) : nil
+                }
+                try assembly.add(match,admitted:AudioTimeRange(start:lower,end:upper),continuityExclusions:vetoes)
                 exactPairs += match.pairs.filter {
                     let range = match.audio[$0.audioOffset].range
                     return range.start >= lower && range.end <= upper

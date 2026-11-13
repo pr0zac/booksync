@@ -44,6 +44,43 @@ struct AlignmentMapTests {
         json["algorithm"] = "unsupported-version"
         #expect(throws:AlignmentError.incompatibleArtifacts) { try AlignmentMap.decode(JSONSerialization.data(withJSONObject:json),expected:p,index:book) }
     }
+    @Test("Serialized maps preserve typed continuity without creating a new precise seek start")
+    func continuityRoundTrip() throws {
+        let p=try provenance(),book=try index()
+        let map=try AlignmentMap(provenance:p,index:book,sentences:[timing()],spans:[
+            span("s1",2,3),AudioSentenceSpan(sentenceID:"s1",range:AudioTimeRange(start:3,end:3.5),kind:.sentenceContinuity),span("s1",3.5,4)])
+        #expect(map.sentence(at:3.25) == "s1")
+        #expect(map.timedSentence(at:3.25) == nil)
+        #expect(map.span(at:3)?.kind == .sentenceContinuity)
+        #expect(map.span(at:3.5)?.kind == .timedUnit)
+        #expect(map.time(for:"s1") == 2)
+        let bytes=try map.encoded(),restored=try AlignmentMap.decode(bytes,expected:p,index:book)
+        #expect(restored.spans == map.spans)
+        var payload=try #require(JSONSerialization.jsonObject(with:bytes) as? [String:Any])
+        #expect(payload["schema"] as? Int == 2)
+        #expect(payload["continuity"] as? String == SentenceContinuityPolicy.version)
+        payload["schema"]=1
+        #expect(throws:AlignmentError.incompatibleArtifacts){try AlignmentMap.decode(JSONSerialization.data(withJSONObject:payload),expected:p,index:book)}
+        payload["schema"]=2;payload["continuity"]="unsupported-policy"
+        #expect(throws:AlignmentError.incompatibleArtifacts){try AlignmentMap.decode(JSONSerialization.data(withJSONObject:payload),expected:p,index:book)}
+    }
+    @Test("Malformed continuity cannot survive map validation or decoding")
+    func invalidContinuity() throws {
+        let p=try provenance(),book=try index()
+        func bridge(_ a:Double,_ b:Double)->AudioSentenceSpan {AudioSentenceSpan(sentenceID:"s1",range:try! AudioTimeRange(start:a,end:b),kind:.sentenceContinuity)}
+        for spans in [try [bridge(2,2.2),span("s1",2.2,4)],
+                      try [span("s1",2,3),bridge(3,3.2)],
+                      try [span("s1",2,3),bridge(3,3.500001),span("s1",3.500001,4)],
+                      try [span("s1",2,2.9),bridge(3,3.5),span("s1",3.5,4)]] {
+            #expect(throws:AlignmentError.invalidInput){try AlignmentMap(provenance:p,index:book,sentences:[timing()],spans:spans)}
+        }
+        #expect(throws:AlignmentError.invalidInput){try AlignmentMap(provenance:p,index:book,sentences:[timing(),timing("s2",start:3.5)],spans:[span("s1",2,3),bridge(3,3.5),span("s2",3.5,4)])}
+        let valid=try AlignmentMap(provenance:p,index:book,sentences:[timing()],spans:[span("s1",2,3),bridge(3,3.5),span("s1",3.5,4)])
+        var payload=try #require(JSONSerialization.jsonObject(with:valid.encoded()) as? [String:Any])
+        var spans=try #require(payload["spans"] as? [[String:Any]])
+        spans.removeLast();payload["spans"]=spans
+        #expect(throws:AlignmentError.invalidInput){try AlignmentMap.decode(JSONSerialization.data(withJSONObject:payload),expected:p,index:book)}
+    }
     @Test("Map publication rejects output beyond its reopenable byte limit")
     func encodedLimit() throws {
         let map = try AlignmentMap(provenance:provenance(),index:index(),sentences:[timing()],spans:[span()])

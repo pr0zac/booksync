@@ -11,12 +11,12 @@ struct AlignmentPipelineTests {
     private func provenance(duration:Double = 600) throws -> AlignmentProvenance {
         try AlignmentProvenance(bookSHA256:String(repeating:"a",count:64),audioSHA256:String(repeating:"b",count:64),sourceIndexSignature:"native-test",transcriptionSignature:"provider-test",transcriptIdentity:String(repeating:"d",count:64),audioDuration:duration)
     }
-    private func writeFirst(_ store:TranscriptCheckpointStore) async throws {
+    private func writeFirst(_ store:TranscriptCheckpointStore,untimedCharacters:Int = 0) async throws {
         let window = try #require(TranscriptionWindows.plan(duration:600).first)
         let units = try text.split(separator:" ").enumerated().map { i, word in
             TranscriptUnit(text:String(word),range:try AudioTimeRange(start:100+Double(i),end:100.5+Double(i)))
         }
-        let segment = try TranscriptSegment(text:text,range:AudioTimeRange(start:100,end:115),runs:units)
+        let segment = try TranscriptSegment(text:text,range:AudioTimeRange(start:100,end:115),runs:units,untimedCharacters:untimedCharacters)
         try await store.write(WindowTranscript(window:window,inputRange:window.decoded,segments:[segment]))
     }
     @Test("The pipeline consumes durable windows without changing them and publishes explicit silent gaps")
@@ -36,6 +36,21 @@ struct AlignmentPipelineTests {
         #expect(result.map.sentence(at:110.25) == "actual-source-id")
         #expect(result.map.sentence(at:500) == nil)
         #expect(try Data(contentsOf:root.appending(path:"window-0.json")) == before)
+    }
+    @Test("Untimed segment text vetoes continuity while retaining independently timed words")
+    func untimedContinuity() async throws {
+        let root=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
+        defer {try? FileManager.default.removeItem(at:root)}
+        let store=try TranscriptCheckpointStore(root:root,identity:String(repeating:"d",count:64))
+        try await writeFirst(store,untimedCharacters:1)
+        let second=try #require(TranscriptionWindows.plan(duration:600).last)
+        try await store.write(WindowTranscript(window:second,inputRange:second.decoded,segments:[]))
+        let result=try await AlignmentPipeline.run(index:index(),provenance:provenance(),store:store)
+        #expect(result.map.sentence(at:100.25) == "actual-source-id")
+        #expect(result.map.sentence(at:100.75) == nil)
+        #expect(result.map.time(for:"actual-source-id") == 100)
+        #expect(result.map.spans.filter{$0.kind == .timedUnit}.count == 15)
+        #expect(result.map.spans.filter{$0.kind == .sentenceContinuity}.isEmpty)
     }
     @Test("Missing or corrupt final windows cannot publish a partially prepared map")
     func incomplete() async throws {
@@ -81,9 +96,9 @@ struct AlignmentPipelineTests {
         let result=try await AlignmentPipeline.run(index:fixture.index,provenance:provenance(),store:store)
         #expect(result.map.sentences.count == 2)
         #expect(result.map.sentence(at:300.42) == "second")
-        #expect(result.map.sentence(at:300.1) == nil)
+        #expect(result.map.timedSentence(at:300.1) == nil)
         let original=fixture.left.units+fixture.right.units
-        #expect(result.map.spans.allSatisfy { span in original.contains { $0.range == span.range } })
+        #expect(result.map.spans.filter{$0.kind == .timedUnit}.allSatisfy { span in original.contains { $0.range == span.range } })
         #expect(try Data(contentsOf:root.appending(path:"window-0.json")) == before)
     }
     @Test("A later refined seam cannot reclaim an earlier unresolved exclusion expanded across a window")

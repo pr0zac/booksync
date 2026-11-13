@@ -32,9 +32,17 @@ public struct SentenceTiming: Codable, Equatable, Sendable {
     public let totalWords: Int
 }
 
+public enum AudioSentenceSpanKind: String, Codable, Equatable, Sendable {
+    case timedUnit, sentenceContinuity
+}
+
 public struct AudioSentenceSpan: Codable, Equatable, Sendable {
     public let sentenceID: String
     public let range: AudioTimeRange
+    public let kind: AudioSentenceSpanKind
+    public init(sentenceID: String, range: AudioTimeRange, kind: AudioSentenceSpanKind = .timedUnit) {
+        self.sentenceID = sentenceID; self.range = range; self.kind = kind
+    }
 }
 
 /// Only validated, file/index-compatible maps expose synchronized lookups.
@@ -59,9 +67,16 @@ public struct AlignmentMap: Sendable {
         }
         var gaps: [AudioTimeRange] = [], first: [String:Double] = [:]
         var end = 0.0, spanSource = -1
-        for span in spans {
+        for (i,span) in spans.enumerated() {
             guard starts[span.sentenceID] != nil, let (position,_) = source[span.sentenceID],
                   position >= spanSource, span.range.start >= end, span.range.end <= provenance.audioDuration else { throw AlignmentError.invalidInput }
+            if span.kind == .sentenceContinuity {
+                guard i > 0, i + 1 < spans.count,
+                      span.range.end - span.range.start <= SentenceContinuityPolicy.maximumGap,
+                      spans[i-1].kind == .timedUnit, spans[i+1].kind == .timedUnit,
+                      spans[i-1].sentenceID == span.sentenceID, spans[i+1].sentenceID == span.sentenceID,
+                      spans[i-1].range.end == span.range.start, spans[i+1].range.start == span.range.end else { throw AlignmentError.invalidInput }
+            }
             if span.range.start > end { gaps.append(try AudioTimeRange(start:end,end:span.range.start)) }
             if first[span.sentenceID] == nil { first[span.sentenceID] = span.range.start }
             end = span.range.end; spanSource = position
@@ -73,6 +88,13 @@ public struct AlignmentMap: Sendable {
     }
     public func time(for sentenceID: String) -> Double? { starts[sentenceID] }
     public func sentence(at time: Double) -> String? {
+        span(at:time)?.sentenceID
+    }
+    public func timedSentence(at time: Double) -> String? {
+        guard let value = span(at:time), value.kind == .timedUnit else { return nil }
+        return value.sentenceID
+    }
+    public func span(at time: Double) -> AudioSentenceSpan? {
         guard time.isFinite, time >= 0, time < provenance.audioDuration else { return nil }
         var lower = 0, upper = spans.count
         while lower < upper {
@@ -80,7 +102,7 @@ public struct AlignmentMap: Sendable {
             if spans[middle].range.start <= time { lower = middle + 1 } else { upper = middle }
         }
         guard lower > 0, time < spans[lower - 1].range.end else { return nil }
-        return spans[lower - 1].sentenceID
+        return spans[lower - 1]
     }
     private struct Payload: Codable {
         let schema: Int
@@ -89,23 +111,28 @@ public struct AlignmentMap: Sendable {
         let stitching: String
         let assembly: String
         let pipeline: String
+        let continuity: String
         let provenance: AlignmentProvenance
         let sentences: [SentenceTiming]
         let spans: [AudioSentenceSpan]
     }
     public func encoded(maximumBytes: Int = 64 * 1024 * 1024) throws -> Data {
         guard (1...64 * 1024 * 1024).contains(maximumBytes) else { throw AlignmentError.resourceLimit }
-        let data = try JSONEncoder().encode(Payload(schema:1,algorithm:AnchoredWindowMatcher.version,normalization:MatchingTokens.version,
+        let data = try JSONEncoder().encode(Payload(schema:2,algorithm:AnchoredWindowMatcher.version,normalization:MatchingTokens.version,
             stitching:TranscriptStitcher.version,assembly:SentenceEvidenceAccumulator.version,pipeline:AlignmentPipeline.version,
+            continuity:SentenceContinuityPolicy.version,
             provenance:provenance,sentences:sentences,spans:spans))
         guard data.count <= maximumBytes else { throw AlignmentError.resourceLimit }
         return data
     }
     public static func decode(_ data: Data, expected: AlignmentProvenance, index: BookAnchorIndex) throws -> AlignmentMap {
         guard data.count <= 64 * 1024 * 1024 else { throw AlignmentError.resourceLimit }
+        struct Header: Decodable {let schema: Int}
+        guard try JSONDecoder().decode(Header.self,from:data).schema == 2 else { throw AlignmentError.incompatibleArtifacts }
         let value = try JSONDecoder().decode(Payload.self,from:data)
-        guard value.schema == 1, value.algorithm == AnchoredWindowMatcher.version, value.normalization == MatchingTokens.version,
+        guard value.schema == 2, value.algorithm == AnchoredWindowMatcher.version, value.normalization == MatchingTokens.version,
               value.stitching == TranscriptStitcher.version, value.assembly == SentenceEvidenceAccumulator.version,
+              value.continuity == SentenceContinuityPolicy.version,
               value.pipeline == AlignmentPipeline.version, value.provenance == expected else { throw AlignmentError.incompatibleArtifacts }
         return try AlignmentMap(provenance:expected,index:index,sentences:value.sentences,spans:value.spans)
     }

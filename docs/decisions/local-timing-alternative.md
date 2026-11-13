@@ -1,8 +1,9 @@
 # T04 alternative local timing assessment
 
-Status: completed isolated Mac development-excerpt experiment; this WhisperKit
-configuration is not selected for app integration. The tested Apple route and its bounded
-improvement failed the unchanged held-out coverage gate. See
+Status: T04A is a measured no-go for an accepted processing route. Neither the
+tested WhisperKit nor CTC configuration is selected for app integration. Typed
+same-sentence continuity implements the owner's clarified pause behavior as an
+experimental contract, but does not repair the failed coverage gate. See
 [alignment-feasibility.md](../reports/alignment-feasibility.md) for that decision.
 The owner prefers on-device processing and has completed all requested labels.
 No more listening work is requested for this comparison.
@@ -190,3 +191,267 @@ local acoustic-timing experiment must establish any next route.
 6. Meet the unchanged three-pair coverage/timing/adversarial/long-phone gates or
    document another no-go and a scoped next decision. T05 stays blocked until an
    acceptable processing route exists.
+
+## T04A acoustic timing experiment
+
+The public English CTC Core ML candidate is pinned to publisher revision
+`a7b796f23585b48af9f21977412953680291f27d` of
+`chordai/wav2vec2-base960h-aligner-coreml`. Publisher metadata declares Apache-2.0
+lineage. All six downloaded files pass Git/LFS identity and local SHA-256 checks;
+metadata/manifests and compilation output stay in ignored
+`LocalReports/T04A-AcousticTiming/`. No app dependency or bundled asset is added.
+Before any iOS integration, retain the appropriate model notices and verify the
+actual physical-phone model lifecycle. The publisher's
+[model card](https://huggingface.co/chordai/wav2vec2-base960h-aligner-coreml) and
+installed compiler agree on a 60-second input (`1×960000`,16kHz Float32) and
+`1×2999×29` emissions; compiler metadata permits iOS17/macOS14 and later.
+
+The model's seven front-end convolutions have stride 320 and receptive field 400
+samples. Freeze a nominal frame-start convention: source origin plus `k×0.020`
+seconds, with half-open cells. Do not distribute 2999 frames across 60 seconds by
+a duration ratio. The receptive field's center is approximately 12.469ms, and
+normalization/attention use broader context. Neither the stride nor the 400-sample
+field certifies acoustic boundary accuracy. The candidate accepts raw waveform
+into convolution/group normalization; no extra input normalization is applied.
+
+One public development-001 Alice excerpt used exactly 960000 CAF samples, frames
+`[480000,1440000)` of the already verified120-second excerpt, with original origin
+229 seconds. A single large AVAudioFile read returned 256 fewer frames than
+requested; the corrected probe accumulates 4096-frame reads and requires the
+exact final frame position. Failed attempts remain preserved. The successful
+Swift6 probe ran with network denied and produced 2999×29 finite log-probabilities,
+with maximum absolute log-sum-exp 0.001387. Model load took 6.302 seconds and
+prediction 1.580 seconds. Process-lifetime maximum RSS was 986906624 bytes,
+including preflight/model work. These are Mac smoke observations, not phone
+resource results or isolated model memory. Independent review reproduced input/
+emission hashes, dimensions, normalization and source-frame origin.
+
+The pure bounded CTC Viterbi prototype first failed its authored support/blank
+test, then passed after implementation. Two hundred exhaustive tiny-path cases
+compare optimal score/infeasibility; separate cases cover repeated characters,
+equal-score ambiguity, unsupported silence, malformed input, resource budgets and
+cancellation. The oracle does not establish all path multiplicities or acoustic
+confidence. Limits are 6000 frames, 3000 labels and 40 million traceback cells.
+
+The first forced-timing pilot aligns only the existing Apple transcript's complete
+units inside229–289 seconds, never the human expected source words. Its protocol
+was frozen before scoring:
+`0d6287c58078c1371220ef0419830b2280b7e0ede3638a7c366787f5516f7aa2`.
+It uses nominal 20ms cells, an experimental minimum geometric character posterior
+of 0.5 per word, and withholds a whole equal-score-ambiguous path. It accepts 149
+of 151 word proposals and recovers 40/40 words of the expected source sentence,
+with start 251.32 versus manual 251.059 (0.261-second error). The fixed target
+259.520697 falls 0.697ms after “the” ends at 259.52 and before “right” begins at
+259.56, so the unchanged lookup correctly scores0/1 unmatched. No clock adjustment
+or padding was applied to make this pilot pass. Original artifacts remain intact.
+
+**Unresolved span limitation:** first/last-character word ranges can bridge
+internal CTC blanks, while the geometric posterior scores only character frames.
+A high-scoring unique `A → nine blank frames → B` fixture reproduces this; the
+word projection retains the separate character-support intervals and blank count.
+Its nominal interval is not continuously verified speech. Exact Float32 path
+uniqueness is also not calibrated confidence. This policy is an explicitly
+unvalidated baseline, requiring separate voice evidence before any product claim.
+
+The fixed development baseline contains all 36 existing120-second CAFs.
+It runs 60-second model windows at offsets0/30/60, retaining frame slices
+`[0,2250)`, `[750,2250)`, `[750,2999)`. Their nominal cells form 5999 consecutive
+frames over `[0,119.98)` without scaling or padding. These are experimental
+context joins, not acoustic-consensus guarantees. All36 serial model outputs
+completed with network denied. Pre-scoring review covered frozen case origins,
+exact assets/executable/configuration, per-case output hashes and unchanged
+source/label identities. The run manifest SHA-256 is
+`d46fb8f0281e6daa857021640f4174acd6a46f855235f025cf60c7fbe587c125`;
+the evaluator freeze is
+`df34bd91bd0f78a12337a63b2b4d05807cdfd12dca8d143c7dda92b04aa64f2a`.
+All cases remain in their original denominators, including whole-case failures.
+
+| Pair | CTC correct / main | Unmatched / wrong | Trusted starts <=2s | Failed cases (all roles) | Quiet false maps / negatives |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alice | 2 / 11 | 9 / 0 | 2 / 2 | 8 / 12 | 0 / 1 |
+| Oz | 1 / 6 | 5 / 0 | 1 / 1 | 9 / 12 | 0 / 6 |
+| Pride | 3 / 11 | 8 / 0 | 3 / 3 | 8 / 12 | 0 / 1 |
+
+There are 14 ambiguous-path and 11 unsupported-character failures (digits in ASR
+output are outside the declared dictionary). Six of the eight negative cases
+failed before producing usable word proposals, so 0/8 quiet false maps is not evidence that the
+model reliably rejects silence. Original labels, Apple control 26/28, first-word/
+80% coverage rules and untimed exclusions remain unchanged. Frame-rounded CTC
+admission omits one trailing Apple run in Oz011 and Pride009; this difference is
+recorded and the selected text is not claimed identical to the control.
+
+Model inference totals 149.533 seconds for 6480 overlapping input seconds
+(4320 unique excerpt seconds), with 152.606 summed case-wall seconds and 5.998
+model-load seconds. Maximum process-lifetime RSS is 1060372480 bytes on the Mac;
+this includes model/preflight work and is not an iPhone memory measurement.
+Independent recomputation reproduced scores, failure counts and provenance.
+Frozen source/object snapshots are preserved before subsequent core changes.
+
+**Decision:** do not integrate this CTC configuration into the app. Its character
+dictionary/path policy and nominal word envelopes are insufficient. This result
+does not establish that all CTC or on-device acoustic alignment is infeasible.
+A future blank/voice policy requires a separate version and review.
+
+## T04A same-sentence continuity
+
+The owner confirmed that a brief pause within the current sentence should keep
+that sentence highlighted. This does not make a quiet sample a voiced sample,
+change saved labels, or establish how long a pause may be. The500ms limit below
+is an experimental default, not an owner-selected threshold.
+
+The pure accumulator adds a typed `sentenceContinuity` span only between two
+original timed units after the sentence passes its original first-word and80%
+coverage checks. Both neighbors must come from the same observation, map to
+consecutive source words and consecutive original audio tokens, and leave a
+positive gap no longer than 500ms. Final unresolved exclusions and complete
+untimed ranges retained from every observation veto the bridge. A later
+observation's uncertainty can therefore veto an earlier proposed bridge. No
+continuity crosses sentences or contributes word coverage or seek-start evidence.
+Undetected narration omitted by ASR remains a confidence limitation.
+
+Map schema2 records the span kind and policy version
+`same-observation-exact-adjacency-500ms-v1`. It rejects incompatible schema1 maps
+and invalid/unbracketed continuity spans. `timedSentence(at:)` exposes original
+timing-only lookup; `sentence(at:)` includes admitted continuity. Assembly is
+`complete-unit-first-word-80pct-exclusions-continuity-v3`; pipeline is
+`same-sentence-continuity-window-admission-v4`. Report schema3 separates timed
+and continuity contributions while retaining the original combined formulas.
+The native report decoder accepts historical reports whose new optional fields
+are absent; old maps still require regeneration under the new map contract.
+
+The reviewed development freeze SHA-256 is
+`c08f1ded8aeacfb606fef20854b780dd436d4f1575cab32cf08390b0a9373bf7`.
+It retains the executable, 103 source files and hashes of 220 source/media/raw
+checkpoint/label inputs. Full-book maps from the unchanged 205 Apple windows add
+212/117/336 continuity spans for Alice/Oz/Pride. Their original timed spans,
+sentence starts and coverage exactly match the prior bounded route. Development
+remains 26/28 correct, 0 wrong, 26/26 trusted starts within two seconds and 0/8 quiet
+lookups. No sample point falls in an added continuity span.
+
+The two remaining voiced development misses lie outside the trusted sentence's
+timed edge, separated from a different sentence. The clarified internal-pause
+policy correctly does not bridge them. Coarse Apple segment bounds also miss
+both fixed targets; replacing words with entire segment intervals is insufficient.
+
+### Unchanged-label diagnostic replay
+
+Freeze SHA-256
+`781ccbc92173fa14843a8e5a092e975ee66e9f9449551fa75dc855a523b23b38`
+binds the reviewed development executable and original combined labels plus the
+historical development-exclusion union. No thresholds, labels, denominators or
+source inputs changed. These held-out labels were already used for prior-route
+diagnosis; this is a comparison on reused data, not a fresh blind evaluation.
+The three network-denied jobs completed successfully. An initial nested-sandbox
+launch failed before evaluation; its logs are retained separately.
+
+| Pair | Correct / main | Unmatched / wrong | Trusted starts <=2s | Timed-unit quiet lookups | Continuity-only quiet lookups |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alice | 56 / 62 (90.3%) | 5 / 1 | 56 / 57 | 3 / 20 | 1 / 20 |
+| Oz | 58 / 62 (93.5%) | 4 / 0 | 58 / 58 | 7 / 31 | 0 / 31 |
+| Pride | 57 / 62 (91.9%) | 5 / 0 | 57 / 57 | 6 / 15 | 0 / 15 |
+
+Every main result is from an original timed unit; no sampled main point is
+recovered by continuity. The combined legacy `falseAudioOnly` counts remain
+4/20,7/31,6/15, including the one Alice continuity lookup. Those labels establish
+voice absence at the fixed instant, without identifying whether it is an allowed
+internal sentence pause. The new continuity lookup is not certified either a
+correct sentence continuation or an outside-sentence error. This semantic limit
+does not change the saved label, legacy count or coverage failure. No trusted
+span overlaps a declared gap interval. Full map bytes decode/revalidate and are
+semantically identical to their development-replay counterparts.
+
+Artifacts remain in ignored `LocalReports/T04A-Continuity/`: both freezes,
+`Development/`, `ReusedHeldOut/`, `development-results.json`,
+`reused-held-results.json`, mutation/test/build logs and original launch failures.
+The reused-results summary SHA-256 is
+`f81060171ed2c8f471f6e221d797b2ec347bc51027525e69d88c6537a47b0873`.
+
+### Verification and limits
+
+The Mac SwiftPM suite passes 135 tests (8 publication, 29 core, 9 audio, 85 alignment,
+4 CLI). Focused tests first demonstrated the missing pause lookup and missing
+typed reporting. Tests cover serialization, source/audio adjacency, observation
+identity,500ms boundary, missing source-first/coverage evidence, final exclusions,
+late untimed vetoes and preserved original units. Six deliberate guard mutations
+each fail the intended assertion; the exact source was restored and the full
+suite passed again. The iOS unsigned Release build exits0. No new physical-phone
+or simulator execution is claimed for v4; the generic simulator app/hosted-test
+build also exits0 and establishes compilation only. T04's earlier device results remain
+historical evidence for their tested versions.
+
+Reproduce with the README SwiftPM command and unsigned iOS Release command, then
+run the retained frozen CLI against each frozen job. Job files reference the
+ignored public inputs and manual labels, which must remain at their recorded
+hashes. Reports bind exact label bytes and pipeline versions. This experiment
+does not require any private acceptance-test media.
+
+## Lightweight acoustic diagnostics
+
+Two isolated probes assess whether a sentence-boundary experiment is worth
+designing. Neither is integrated into the app, map admission or dependencies.
+All36 canonical120-second public development excerpts are reused, with unchanged
+origins and labels. Inference is local with network denied.
+
+- [`libfvad`](https://github.com/dpirch/libfvad), commit
+  `532ab666c20d3cfda38bca63abbb0f152706c369`, is built from its12 listed C files
+  with the installed compiler, retaining BSD-3-Clause notices and upstream
+  patent/AUTHORS files. Mode 3 receives 160-sample10ms Int16 frames at 16kHz. A fresh
+  detector per excerpt processes all 12000 frames; PCM conversion, exact frame
+  count and byte hashes are recorded. The public result includes hangover and
+  cannot certify the end of voice. No fixed delay is subtracted.
+- A tested bounded waveform scanner computes mean-square power in 64-sample4ms
+  windows every 16 samples (1ms), without partial-tail padding. Threshold power is
+  the excerpt's tenth percentile plus 12dB, clamped to −65…−40dBFS. This fixed
+  experimental rule was recorded before comparison. Active support is the union
+  of actual measurement windows; no additional time padding is applied. Noise,
+  breath and transients can pass, and quiet speech can fail.
+
+| Probe | Positive at main moments | Positive at voice-absence moments |
+| --- | ---: | ---: |
+| libfvad | 27 / 28 | 1 / 8 |
+| Energy | 27 / 28 | 2 / 8 |
+
+These are point diagnostics, not source-mapping accuracy or calibrated acoustic
+ground truth. A main moment can include an owner-permitted internal pause. The
+VAD misses Alice012 at the target, beginning its next positive 10ms cell about
+20ms later. Energy support does include both Alice boundary misses but also two
+quiet checks and misses a different main point. Neither mask alone is an accepted
+highlight policy. Resets and per-excerpt noise distributions also differ from a
+continuous audiobook; full-book context must be separately frozen and measured.
+
+Local artifacts are in ignored `LocalReports/T04A-VoiceDetection/`, including
+vendor/build manifests, smoke checks, raw decision bytes, energy measurements and
+all 36-case comparisons. VAD run manifest SHA-256 is
+`10f410a01304d9e3f16e4a8c0d382636d17a84fd2ffee8b393ee6934cd7ceff6`;
+energy run manifest is
+`61b72515a2839e8e3276d23a10aeb2e39610a16eb34b1ef6da901bc1ec55c736`.
+Independent review reproduced these counts and frame clocks, finding no material
+probe defect while emphasizing these interpretation limits.
+
+## T04A decision and next proposal
+
+**No accepted route.** CTC fails development coverage and typed continuity leaves
+every pair below 95% in the unchanged-label comparison. Neither justifies a new
+full-book phone run; that conditional integration stage is not attempted. T05
+and synchronized product milestones stay blocked. The experimental continuity
+contract is retained to implement the owner's confirmed behavior and distinguish
+that behavior from acoustic timing evidence.
+
+T04B should assess a narrowly scoped local acoustic boundary policy after unique
+source correspondence: use independently measured waveform/voice cues anchored
+to the actual first/last matched source words, preserve original timing evidence,
+bound every proposed refinement and veto competing/untimed/uncertain material.
+Preserve internal sentence pauses rather than blindly masking every quiet cell.
+First freeze and review one development policy on all 36 cases, including every
+negative and existing success. Cues alone must never create a source match or
+hide a failed case. Integrate only if that result supports it; then measure the
+physical phone and all unchanged three-pair criteria, explicitly acknowledging
+prior label use. Do not widen thresholds based on old held-out misses. A service
+pivot remains an alternative requiring a separate content-handling design;
+no uploads or backend are authorized by these local experiments.
+
+The independent exact16-file review found no material findings across code,
+tests, native/CLI interfaces and documentation. It independently reproduced the
+development/reused-label scores and acoustic probe summaries. A nonblocking
+wording correction distinguishes failed CTC proposals from retained empty maps;
+final completion/documentation edits receive follow-up review before commit.

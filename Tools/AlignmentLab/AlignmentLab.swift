@@ -36,12 +36,15 @@ struct AlignmentLab {
         let algorithm: String
         let assembly: String
         let pipeline: String
+        let continuityPolicy: String
         let provenance: AlignmentProvenance
         let sourceSentences: Int
         let sourceTokens: Int
         let trustedSentences: Int
         let unmatchedSentences: Int
         let timedSpans: Int
+        let originalTimedSpans: Int
+        let sentenceContinuitySpans: Int
         let processedWindows: Int
         let exactTokenPairs: Int
         let ambiguousWindows: Int
@@ -117,10 +120,13 @@ struct AlignmentLab {
             }
             evaluation = try AlignmentEvaluator.evaluate(map:restored,labels:labels)
         }
-        let report = Report(schema:2,observation:"Exploratory Mac preparation/evaluation; gate eligibility is reported separately",
+        let report = Report(schema:3,observation:"Mac preparation/evaluation; original timing and inferred same-sentence continuity are separate. Reused labels do not establish a fresh blind test.",
             algorithm:AnchoredWindowMatcher.version,assembly:SentenceEvidenceAccumulator.version,pipeline:AlignmentPipeline.version,
+            continuityPolicy:SentenceContinuityPolicy.version,
             provenance:provenance,sourceSentences:index.sentences.count,sourceTokens:index.tokens.count,
             trustedSentences:restored.sentences.count,unmatchedSentences:restored.unmatchedSentenceIDs.count,timedSpans:restored.spans.count,
+            originalTimedSpans:restored.spans.filter{$0.kind == .timedUnit}.count,
+            sentenceContinuitySpans:restored.spans.filter{$0.kind == .sentenceContinuity}.count,
             processedWindows:result.processedWindows,exactTokenPairs:result.exactTokenPairs,ambiguousWindows:result.ambiguousWindows,windowReasons:result.windowReasons,sourceAlignedBoundaries:result.sourceAlignedBoundaries,mapBytes:map.count,
             sourceVerificationAndIndexingSeconds:seconds(start.duration(to:indexed)),matchingSeconds:seconds(indexed.duration(to:matched)),
             wallSecondsBeforePublishing:seconds(start.duration(to:.now)),evaluation:evaluation,labelsSHA256:labelsSHA,developmentLabelsSHA256:developmentSHA,
