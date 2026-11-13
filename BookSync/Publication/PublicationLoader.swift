@@ -1,5 +1,5 @@
 import BookSyncPublication
-import CryptoKit
+import BookSyncCore
 import Foundation
 @preconcurrency import ReadiumShared
 @preconcurrency import ReadiumStreamer
@@ -11,7 +11,10 @@ extension PublicationSession {
         guard url.isFileURL, let file = FileURL(url: url),
               let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size <= 64 * 1024 * 1024 else { throw PublicationSessionError.resourceLimit }
-        let fingerprint = try await Task.detached { try PublicationFileHash.sha256(url) }.value
+        let hashTask = Task.detached { try FileFingerprint.sha256(url) }
+        let fingerprint = try await withTaskCancellationHandler {
+            try await hashTask.value
+        } onCancel: { hashTask.cancel() }
         let retriever = AssetRetriever(
             formatSniffer: DefaultFormatSniffer(), resourceFactory: LocalPublicationResourceFactory(),
             archiveOpener: DefaultArchiveOpener()
@@ -38,6 +41,7 @@ extension PublicationSession {
         }
         var sentences: [IndexedSentence] = []
         for link in publication.readingOrder {
+            try Task.checkCancellation()
             guard link.mediaType?.isHTML == true else { continue }
             guard let resource = publication.get(link) else { throw PublicationSessionError.unsupportedPublication }
             let data = try await resource.read().get()
@@ -56,16 +60,6 @@ private struct LocalPublicationResourceFactory: ResourceFactory {
     func make(url: any AbsoluteURL) async -> Result<any Resource, ResourceMakeError> {
         guard let file = url.fileURL else { return .failure(.schemeNotSupported(url.scheme)) }
         return .success(FileResource(file: file))
-    }
-}
-
-private enum PublicationFileHash {
-    static func sha256(_ url: URL) throws -> String {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        var hash = SHA256()
-        while let chunk = try handle.read(upToCount: 1_048_576), !chunk.isEmpty { hash.update(data: chunk) }
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }
 

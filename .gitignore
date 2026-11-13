@@ -2,6 +2,8 @@
 .build/
 DerivedData/
 .swiftpm/
+__pycache__/
+*.pyc
 xcuserdata/
 *.xcuserstate
 *.xcresult/
@@ -11,6 +13,8 @@ xcuserdata/
 # Private test inputs and local measurements
 PrivateMedia/
 LocalReports/
+/*-labels*.json
+/booksync-annotation-draft*.json
 *.epub
 *.mp3
 *.m4b

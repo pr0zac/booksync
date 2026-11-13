@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>BookSync listening checks</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main>
+  <h1>BookSync listening checks</h1>
+  <p><strong>Play the exact target’s first 0.25 seconds first.</strong> If voice is present, identify that sentence using the 5-second context, then find its beginning in the original player. Quiet at the target stays “No book sentence,” even when speech follows. These labels are independent of the matcher; export each set separately.</p>
+  <p id="status" role="status">Loading public samples…</p>
+  <p id="reserveProgress" role="status"></p>
+  <div class="toolbar">
+    <label>Book <select id="pair"></select></label>
+    <label>Set <select id="split"><option value="development">Development</option><option value="heldOut">Held out</option></select></label>
+    <button id="downloadDraft">Download draft backup</button>
+    <label class="file">Restore draft <input id="restore" type="file" accept="application/json"></label>
+    <button id="export">Export this label set</button>
+  </div>
+  <div class="columns">
+    <section aria-label="Listening task">
+      <div class="toolbar"><button id="previous">Previous</button><strong id="position"></strong><button id="next">Next</button></div>
+      <label>Sample <select id="task"></select></label>
+      <p id="target"></p>
+      <p id="previewStatus" role="status"></p>
+      <div id="previewPanel" hidden>
+        <label>Exact target · first 0.25 seconds <audio id="previewShort" controls preload="metadata"></audio></label>
+        <label>Exact target · 5-second context <audio id="previewContext" controls preload="metadata"></audio></label>
+        <p class="hint">These clips start at the fixed target without seeking through compressed audio. Use the original player below to find the sentence start in earlier context.</p>
+      </div>
+      <p id="targetCue" role="status"></p>
+      <p><strong>Original player · earlier context and sentence-start marking</strong></p>
+      <audio id="audio" controls preload="metadata"></audio>
+      <div class="toolbar"><button id="excerpt">Play from target · 5 seconds</button><button id="audioContext">Play earlier context</button><button id="backTwo">−2 s</button><button id="backQuarter">−0.25 s</button><button id="forwardQuarter">+0.25 s</button></div>
+      <p>Original-player playhead: <output id="playhead">0.000</output> seconds</p>
+      <label>At the marked moment <select id="role"><option value="mainNarration">A book sentence is spoken</option><option value="audioOnly">No book sentence (intro, silence, or other extra audio)</option></select></label>
+      <p id="selection">No source sentence selected.</p>
+      <div class="toolbar"><button id="markStart">Use playhead as sentence start</button><button id="replayStart">Replay start mark</button></div>
+      <label>Sentence start (seconds) <input id="sentenceStart" type="number" min="0" step="any"></label>
+      <label>Notes <textarea id="notes" rows="2" maxlength="4000"></textarea></label>
+      <label><input id="listened" type="checkbox"> <span id="confirmationText">I checked the sentence spoken at the target and its start mark.</span></label>
+      <div class="toolbar"><button id="save">Save label and next</button><button id="clear">Clear label</button></div>
+      <p id="saveStatus" role="alert" tabindex="-1"></p>
+      <p class="hint">Use the short exact-target clip to check for voice, and its longer context to identify the sentence. “Play from target” uses the exact 5-second clip when available. Use the original player for earlier context and sentence-start marks. The target stays fixed. Download a draft backup before closing.</p>
+    </section>
+    <section aria-label="Source book text">
+      <h2>Find the spoken sentence</h2>
+      <label>Chapter <select id="chapter"></select></label>
+      <label>Search exact book text <input id="search" type="search" placeholder="Type a few words you hear"></label>
+      <p id="searchSummary"></p>
+      <button id="context">Show selected sentence in context</button>
+      <div id="sentences"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>

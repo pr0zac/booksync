@@ -1,4 +1,6 @@
 import BookSyncPublication
+import BookSyncAlignment
+import BookSyncCore
 import Foundation
 import ReadiumNavigator
 import ReadiumShared
@@ -12,6 +14,47 @@ private final class FixtureBundleToken: NSObject {}
 @Suite(.serialized)
 @MainActor
 struct PublicationRenderingTests {
+    @Test("A human-checked public audio anchor restores its mapped EPUB sentence through reflow and reopening",
+          .enabled(if:DeviceExperiments.publicSamplesRequested),
+          arguments:[TranscriptionBenchmarkSample.publicAlice,.publicOz,.publicPride])
+    func mappedPublicSentence(_ sample: TranscriptionBenchmarkSample) async throws {
+        let filename = try #require(sample.bookFilename)
+        let stem = filename.replacingOccurrences(of:".epub",with:"")
+        let bookURL = URL.cachesDirectory.appending(path:filename)
+        let report = try JSONDecoder().decode(AlignmentBenchmarkReport.self,from:Data(contentsOf:URL.cachesDirectory.appending(path:stem+".report.json")))
+        let labels = try JSONDecoder().decode(EvaluationLabelSet.self,from:Data(contentsOf:URL.cachesDirectory.appending(path:stem+".labels.json")))
+        let anchor = try #require(labels.anchors.first { $0.role == .mainNarration })
+        let document = try await PublicationSession.open(file:bookURL)
+        let index = try BookAnchorIndex(sentences:document.sentences.map(AlignmentSentence.init))
+        let data = try Data(contentsOf:URL.cachesDirectory.appending(path:stem+".map.json"))
+        #expect(TranscriptCheckpointStore.digest(data) == report.serializedMapSHA256)
+        let map = try AlignmentMap.decode(data,expected:report.provenance,index:index)
+        let evaluation = try AlignmentEvaluator.evaluate(map:map,labels:labels)
+        #expect(evaluation.correctTrusted == labels.anchors.filter { $0.role == .mainNarration }.count)
+        let sampleTime = try #require(anchor.sampleTime)
+        let id = try #require(map.sentence(at:sampleTime))
+        #expect(id == anchor.sentenceID)
+        let sentence = try #require(document.sentences.first { $0.id == id })
+        let expected = sentence.originalText.split(whereSeparator:\.isWhitespace).joined(separator:" ")
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let old = scene.windows.first(where:\.isKeyWindow), window = UIWindow(windowScene:scene)
+        let navigator = try document.makeNavigator()
+        window.rootViewController = navigator; window.makeKeyAndVisible()
+        defer { window.isHidden = true; old?.makeKeyAndVisible() }
+        let highlightedText = "[...CSS.highlights.get('booksync-current')][0].toString().replace(/\\s+/gu, ' ').trim()"
+        try await document.go(to:id,in:navigator,origin:.restoration)
+        #expect(try await javascript(highlightedText,in:navigator) as? String == expected)
+        let before = try #require(try await javascript("parseFloat(getComputedStyle(document.body).fontSize)",in:navigator) as? Double)
+        navigator.submitPreferences(EPUBPreferences(fontSize:1.5))
+        try await waitUntil("parseFloat(getComputedStyle(document.body).fontSize) > \(before)",in:navigator)
+        try await document.go(to:id,in:navigator,origin:.layout)
+        #expect(try await javascript(highlightedText,in:navigator) as? String == expected)
+        let reopened = try await PublicationSession.open(file:bookURL)
+        let restoredNavigator = try reopened.makeNavigator(); window.rootViewController = restoredNavigator
+        try await reopened.go(to:id,in:restoredNavigator,origin:.restoration)
+        #expect(try await javascript(highlightedText,in:restoredNavigator) as? String == expected)
+    }
+
     @Test("EPUB source anchors resolve, highlight, reflow, and reopen", arguments: [2, 3])
     func sourceRoundtrip(version: Int) async throws {
         let url = try #require(Bundle(for: FixtureBundleToken.self).url(

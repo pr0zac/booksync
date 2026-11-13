@@ -24,6 +24,7 @@ enum DeviceExperiments {
     }
 
     static var installRequested: Bool { permits("installModel") }
+    static var publicSamplesRequested: Bool { permits("runPublicSamples") }
     static var privateSamplesRequested: Bool { permits("runPrivateSamples") }
 
     static var shortRequested: Bool {

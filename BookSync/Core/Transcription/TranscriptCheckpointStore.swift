@@ -11,7 +11,7 @@ public actor TranscriptCheckpointStore {
         let payload: Data
     }
     private let root: URL
-    private let identity: String
+    public nonisolated let identity: String
     public init(root: URL, identity: String) throws {
         guard root.isFileURL, !identity.isEmpty else { throw TranscriptError.invalidData }
         self.root = root; self.identity = identity

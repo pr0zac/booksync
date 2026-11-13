@@ -1,6 +1,7 @@
 # BookSync implementation task list
 
-Status: T00–T03 implemented and verified; T04 next, 2026-11-12.
+Status: T00–T04 task deliverables complete; T04 has a no-go result. T04A is the next
+feasibility task,2026-11-13. See Git history for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -151,38 +152,96 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     T03 is an experiment whose documented no-go result may feed T04; it does not
     certify that the local provider works. Report measured limitations instead of
     inventing a speed target.
+  - Commit: `a521100`.
 
-- [ ] **T04 — Prove alignment and make the local-processing decision**
+- [x] **T04 — Prove alignment and make the local-processing decision**
   - Depends on: T02, T03. Covers: R05; SPEC §7 feasibility gate.
+  - Outcome: **completed feasibility experiment; no-go for the tested Apple
+    transcription-timing route**. This check does not mean the accuracy gate passed.
+    Execution plan: [alignment.md](docs/decisions/alignment.md).
+    Alternative experiment: [local-timing-alternative.md](docs/decisions/local-timing-alternative.md).
+    Reproducible results: [alignment-feasibility.md](docs/reports/alignment-feasibility.md).
+  - All owner labels are complete. Combined held-out sets retain82/93/77 samples,
+    62/62/61 distinct main sentences, and two main boundary sentences per pair.
+    Every consumed positive/negative remains; independent intake/minimality review
+    passed. Original exports and both separately frozen candidates stay preserved.
+  - First frozen candidate:53/62Alice,57/62Oz,56/62Pride correct. Its single bounded
+    seam improvement:56/62Alice,58/62Oz,57/62Pride. Every pair still fails95%coverage;
+    trusted-start timing passes separately. The bounded change adds two Oz quiet
+    false positives; no synchronized product default is accepted.
+  - Alternative local assessment: pinned WhisperKit `small.en` completed36 public
+    development excerpts on the Mac with network denied. It scores23/28 main,
+    zero wrong,23/23 trusted starts within two seconds and1/8 quiet false maps;
+    the descriptive Apple raw control is26/28 with0/8 quiet false maps. Independent
+    recomputation found no adapter offset bug. This configuration is not selected
+    for phone/full-book integration. It has no new physical-device proof.
+  - Physical evidence: all205 public raw windows completed; long/interrupted/
+    resumed and map-driven source highlighting/restoration checks passed. Native
+    v2 maps are identical to the first evaluated maps. The bounded v3 rerun is a
+    Mac result, with no fresh phone claim. Full current Mac suite123passed; iOS
+    Release build passed. Prior full phone suite55tests/91passing executions with
+    five intentional skips; simulator reader five executions passed.
+  - Independent exact source/test review and score recomputation found no material
+    findings. Final read-only review covered all 63 proposed code/test/configuration/
+    documentation files; no material findings or unreviewed scope remained.
+    Documentation status/restart corrections were checked in follow-up review.
+    No further owner listening is currently requested. The task commit records
+    the full verification commands/results and experimental limitations.
   - Planned files: `BookSync/Alignment/`, `BookSyncTests/Alignment/`,
     `BookSyncTests/Fixtures/Alignment/`, `docs/decisions/alignment.md`,
     `docs/reports/alignment-feasibility.md`.
-  - [ ] Establish labeled development/held-out fixture formats with sentence IDs,
+  - [x] Establish labeled development/held-out fixture formats with sentence IDs,
     manual audio start times, main-narration denominator, and explicit gaps. Keep
     copyrighted/personal full books outside the repository.
-  - [ ] Implement unique-anchor discovery and bounded sequence matching with context,
+  - [x] Implement unique-anchor discovery and bounded sequence matching with context,
     monotonicity, confidence classification, and unmatched ranges. Define immutable
     map schema and lookups for sentence-to-time and time-to-sentence.
-  - [ ] Test ASR errors, minor wording differences, repeated phrases, audio-only
+  - [x] Test ASR errors, minor wording differences, repeated phrases, audio-only
     introductions, omitted text, wrong books, and final-chapter drift. Calibrate
     thresholds on development data without tuning to the held-out results.
-  - [ ] Evaluate at least three matched pairs, both formats, one 8+ hour book, and
+  - [x] Evaluate at least three matched pairs, both formats, one 8+ hour book, and
     60 held-out anchors per pair. Report correct-sentence coverage, trusted timing
     error, false matches, runtime/memory, and source-locator correctness.
-  - [ ] Evaluate SPEC §7 targets: ≥95% correct sampled-main-narration sentence
+  - [x] Evaluate SPEC §7 targets: ≥95% correct sampled-main-narration sentence
     coverage (uncertain/unmatched anchors count as misses); ≥95% trusted anchors
     within two seconds; no trusted wrong-book or
     wrong-chapter result in the adversarial suite; successful long and resumed runs.
-  - [ ] Record go/no-go and freeze validated adapter/map contracts. If targets fail,
+    **Coverage failed for every pair; the feasible-route gate is not achieved.**
+  - [x] Record go/no-go and freeze validated adapter/map contracts. If targets fail,
     perform one bounded local improvement and rerun unchanged held-out criteria;
     then propose another local engine or a scoped service pivot if still inadequate.
+    Schema1/map validation and versioned adapter contracts are retained as
+    experimental contracts, without certifying synchronization accuracy.
   - Acceptance: reproducible report and explicit evidence-based decision. Main app
     milestones remain blocked if there is no accepted feasible processing route.
+
+- [ ] **T04A — Evaluate local acoustic timing after verified text matching**
+  - Depends on: completed T04 no-go. Covers: R05 and the unchanged SPEC §7 gate.
+  - Deliverable: bounded development experiment, provider/timing contract updates
+    where justified, and a report in `docs/decisions/local-timing-alternative.md`.
+  - [ ] Verify and pin a local acoustic alignment candidate and its license/assets;
+    assess fixed-input Core ML English CTC alignment before adding an app SDK.
+  - [ ] Preserve original media time and native source IDs; only attempt source-text
+    alignment after independent unique book correspondence. Bound model buffers,
+    text/context sizes, alignment work and checkpoints. Silence, omitted words and
+    mismatched books must retain explicit unsupported/uncertain output.
+  - [ ] Freeze one development protocol/configuration and evaluate every existing
+    main/negative sample; retain failed configurations and exact provenance. No
+    label edits, hidden time padding or threshold search on held-out results.
+  - [ ] If development supports integration, verify the alternative on the physical
+    phone offline, with cancellation/resume and bounded memory/disk/thermal evidence;
+    freeze the full-book policy and evaluate all unchanged held-out labels. Disclose
+    their prior diagnostic use; do not describe this as a fresh blind hold-out.
+  - [ ] Record an accepted route under the unchanged three-pair/long-phone gate,
+    or a reproducible no-go and scoped next proposal. Update SPEC/TASKS together
+    for changed design assumptions. Obtain independent review before its own commit.
+  - Acceptance: explicit evidence-based route decision. T05 and synchronized product
+    work remain blocked until a route actually meets the feasibility gate.
 
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04 with a feasible route. Covers: R01, R02, R08.
+  - Depends on: T04 and T04A with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

@@ -170,6 +170,13 @@ Requirement IDs are referenced by the backlog and acceptance checks.
 - Do not extrapolate an exact sentence time over large gaps or use a global
   duration-to-text ratio. Local interpolation, if evaluated, stays within bounded
   verified anchors and must satisfy the same acceptance criteria.
+- Local speech output is a replaceable evidence provider. The presence of word
+  timestamp attributes does not establish exact voice boundaries; preparation
+  may require a separately validated local timing/alignment engine. The tested
+  Apple-timestamp route is not an accepted product route after T04's measured
+  failure; the targets below remain unchanged. See the
+  [feasibility record](docs/reports/alignment-feasibility.md). This measured
+  constraint is not an owner decision to use a service or relax accuracy.
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
   held-out passages. Preserve timing resolution limitations in the report.
@@ -289,6 +296,7 @@ and model availability. [SpeechAnalyzer overview](https://developer.apple.com/vi
 | Approach | Benefit | Cost / decision |
 | --- | --- | --- |
 | Another local speech engine behind the same adapter | Could improve accuracy or device behavior without content uploads. | Larger models, dependency/license, storage, and profiling work. Evaluate only if Apple's engine fails the evidence gate. |
+| Local acoustic alignment after verified text correspondence | Could refine timing without replacing the entire transcription stage. | Bound model input and alignment work; validate acoustic support, silence, source identity and mismatch rejection separately. A forced text/audio fit alone is not proof of a correct book match. |
 | Service-based transcription/alignment | Could remove phone compute limits and offer another model. | Upload time, private content handling, cost, retention, reliability, and a backend. Owner accepts a pivot in principle; scope it separately if justified. |
 | Chapter anchors plus proportional estimates | Cheap baseline for experiments. | Insufficient for the required sentence precision; not an acceptable implementation. |
 

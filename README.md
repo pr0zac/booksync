@@ -15,7 +15,16 @@ T03 verified local English transcription on the phone: MP3/M4B samples, bounded
 windows, durable checkpoints, native cancellation, an eight-hour thermal-pause/
 resume run, and a fresh Airplane Mode sample. The DEBUG-only benchmark lab is
 explicitly selected by launch arguments; the main app UI is still the library.
-Alignment feasibility is next. See [transcription.md](docs/decisions/transcription.md)
+T04's feasibility experiment completed with a no-go result: three public pairs
+have complete phone transcripts,
+reopenable maps, and completed independent listening labels. The first frozen
+Apple-timestamp candidate and its bounded improvement both fail held-out sentence
+coverage. A further isolated WhisperKit development-excerpt comparison also fell
+short; local acoustic timing is the next experiment. The main app milestones
+remain gated. See
+[alignment-feasibility.md](docs/reports/alignment-feasibility.md),
+[local-timing-alternative.md](docs/decisions/local-timing-alternative.md),
+[transcription.md](docs/decisions/transcription.md)
 and the [benchmark record](docs/reports/transcription-benchmark.md).
 
 Read [SPEC.md](SPEC.md), [TASKS.md](TASKS.md), and [AGENTS.md](AGENTS.md) before work.
@@ -29,6 +38,9 @@ The current setup evidence and remaining blockers are in
 - `BookSync/App`: minimal SwiftUI entry screen, with no simulated book behavior.
 - `BookSync/Core`: platform-independent validated original-audio time intervals.
 - `BookSync/Audio`: bounded AVFoundation decode/resample to temporary PCM windows.
+- `BookSync/Alignment`: pure bounded matching, evidence assembly, validated maps,
+  labels and evaluation. The tested Apple-timestamp route falls short of the
+  held-out coverage target; no synchronized product route is accepted yet.
 - `BookSync/Publication/Index`: source-preserving English sentence/word indexing
   and canonical HTML sanitization, using pinned SwiftSoup 2.14.4.
 - `BookSync/Publication`: local Readium publication loading and precise DOM-range
@@ -42,6 +54,9 @@ The current setup evidence and remaining blockers are in
   tones in `Fixtures`; the decoder can also be tested on Mac through SwiftPM.
 - `Package.swift`: local core/publication libraries, independently testable on Mac.
   Readium is iOS-only and belongs to the Xcode project's dependencies instead.
+- `Tools/AlignmentLab`: local checkpoint-to-map/evaluation executable; synthetic
+  IO tests cover provenance and immutable publication.
+- `Scripts/alignment-annotations`: ASR-independent public listening workspace.
 
 ## Requirements and initial setup
 
@@ -165,6 +180,56 @@ xcrun devicectl device process launch --device "$BOOKSYNC_COREDEVICE_ID" \
 
 If a different bundle identifier is configured, use it for the launch command.
 Provisioning must already be available; resolve account/signing prompts in Xcode.
+
+## Alignment feasibility tools
+
+The [listening guide](docs/reports/alignment-annotation-guide.md) documents the
+local public-sample page, fixed-target protocol and draft migration. Complete
+development samples before held-out evaluation. Source references are in
+[SOURCES.md](BookSyncTests/Fixtures/Alignment/SOURCES.md); large media, transcripts,
+owner label exports and generated artifacts stay ignored.
+
+The Mac executable accepts one local JSON job. Paths resolve relative to that
+file. For example, inside the retained public-sample directory:
+
+```json
+{
+  "epub": "alice.epub",
+  "audio": "alice.mp3",
+  "sourceIndex": "alice.index.json",
+  "checkpoints": "alice.transcript",
+  "output": "alice-evaluation-new",
+  "labels": "alice-development-v2-labels.json"
+}
+```
+
+`sourceIndex` is the native phone export; `checkpoints` contains the manifest and
+checksummed complete raw windows. The tool verifies actual source fingerprints,
+duration and versions, refuses an existing output directory, reopens the map,
+and stages map/report/exact label snapshots together. Omit `labels` for an
+exploratory map without an accuracy score. A held-out job also requires
+`developmentLabels`, and overlapping source sentences/timestamps are rejected.
+For the frozen first candidate, use the historical-union exclusion files retained
+in `LocalReports/T04-HeldOutCandidate1/` for that field. They retain every exposed
+development sentence/time, including corrected and silence-classified entries;
+they are exclusion inputs, not accuracy ground truth. Evaluate with the frozen
+executable and verify its manifest/input hashes before consuming held-out scores.
+
+```sh
+swift run --jobs 2 BookSyncAlignmentLab LocalReports/T04-PublicSamples/job.json
+python3 -m unittest discover -s Scripts -p 'test_*annotations.py'
+python3 -m unittest discover -s Scripts -p test_annotation_server.py
+python3 -m unittest discover -s Scripts -p test_target_previews.py
+node --test Scripts/test_annotation_model.mjs Scripts/test_annotation_app.mjs
+python3 Scripts/check_project.py
+```
+
+Physical experiment tests require an app-owned
+`Documents/TranscriptionExperimentPlan.json` with `schemaVersion: 1` and explicit
+`runPublicSamples: true`; private samples and model installation use separate
+flags. Leave all flags false for normal regression tests. The DEBUG launch
+arguments `--transcription-lab --transcription-mode=public-all` explicitly select
+the public preparation experiment; normal launch remains the library.
 
 ## Git and task commits
 

@@ -6,6 +6,8 @@ let package = Package(
     name: "BookSyncCore",
     platforms: [.iOS("26.0"), .macOS(.v15)],
     products: [
+        .executable(name: "BookSyncAlignmentLab", targets: ["BookSyncAlignmentLab"]),
+        .library(name: "BookSyncAlignment", targets: ["BookSyncAlignment"]),
         .library(name: "BookSyncCore", targets: ["BookSyncCore"]),
         .library(name: "BookSyncPublication", targets: ["BookSyncPublication"]),
         .library(name: "BookSyncAudio", targets: ["BookSyncAudio"]),
@@ -14,6 +16,10 @@ let package = Package(
         .package(url: "https://github.com/scinfu/SwiftSoup.git", exact: "2.14.4"),
     ],
     targets: [
+        .executableTarget(name: "BookSyncAlignmentLab", dependencies: ["BookSyncAlignment", "BookSyncCore"], path: "Tools/AlignmentLab"),
+        .testTarget(name: "BookSyncAlignmentLabTests", dependencies: ["BookSyncAlignmentLab", "BookSyncAlignment", "BookSyncCore"], path: "Tools/AlignmentLabTests"),
+        .target(name: "BookSyncAlignment", dependencies: ["BookSyncCore", "BookSyncPublication"], path: "BookSync/Alignment"),
+        .testTarget(name: "BookSyncAlignmentTests", dependencies: ["BookSyncAlignment", "BookSyncCore", "BookSyncPublication"], path: "BookSyncTests/Alignment", resources: [.copy("Fixtures")]),
         .target(name: "BookSyncAudio", dependencies: ["BookSyncCore"], path: "BookSync/Audio"),
         .testTarget(name: "BookSyncAudioTests", dependencies: ["BookSyncAudio", "BookSyncCore"],
                     path: "BookSyncTests/Audio", resources: [.copy("Fixtures")]),

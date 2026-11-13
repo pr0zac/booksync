@@ -7,7 +7,7 @@ struct BookSyncApp: App {
             #if DEBUG
             if CommandLine.arguments.contains("--transcription-lab") {
                 TranscriptionLabView()
-            } else { ContentView() }
+            } else { ContentView().onAppear { PreparationLabStatus.recordIdle() } }
             #else
             ContentView()
             #endif

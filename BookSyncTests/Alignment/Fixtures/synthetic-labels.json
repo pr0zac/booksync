@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "annotationProtocol": "synthetic",
+  "pairID": "synthetic-contract-example",
+  "bookSHA256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "audioSHA256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "sourceIndexVersion": 1,
+  "sourceIndexSignature": "synthetic-index-v1",
+  "audioDuration": 30,
+  "split": "heldOut",
+  "method": "synthetic",
+  "anchors": [
+    {
+      "id": "narration",
+      "role": "mainNarration",
+      "stratum": "beginning",
+      "sampleTime": 2,
+      "sentenceID": "synthetic-sentence-one",
+      "sentenceStart": 1
+    },
+    {
+      "id": "audio-only",
+      "role": "audioOnly",
+      "stratum": "middle",
+      "sampleTime": 10
+    },
+    {
+      "id": "text-only",
+      "role": "textOnly",
+      "stratum": "end",
+      "sentenceID": "synthetic-extra-prose"
+    }
+  ],
+  "gaps": [
+    {
+      "start": 8,
+      "end": 12
+    }
+  ]
+}
