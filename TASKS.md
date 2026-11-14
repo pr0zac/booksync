@@ -1,8 +1,8 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A and T04B deliverables complete; feasibility has no-go results.
-T02A extraction/versioning and T02B source lineage are complete; T04C is next,
-2026-11-13. See Git history for separate
+Status: T00–T04, T04A/T04B/T04C, T02A and T02B deliverables complete.
+Feasibility still has no accepted route. T04D is the next bounded staged-composition
+comparison,2026-11-14. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -395,35 +395,85 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     no silent non-bijective migration. This proposed engineering protocol is not
     an owner decision or new alignment/physical-device proof.
 
-- [ ] **T04C — Evaluate contextual sentence association and intervals**
+- [x] **T04C — Evaluate contextual sentence association and intervals**
   - Depends on: T04B no-go, T02A and T02B. Covers: R05, R07 and unchanged SPEC §7.
-  - Proposed direction: distinguish contextual sentence assignment from exact
-    word correspondence and timing. Three internal misses contain unmatched ASR
-    substitutions/tokenization differences, not empty pauses. Explicitly qualify
-    such associations while retaining true insertions/unknown material as gaps.
-    The owner's internal-pause behavior remains confirmed; source/segment rules
-    need a separate reviewed protocol.
-  - [ ] Diagnose remaining misses by actual source positions, ASR segment/observation
+  - Control freeze:747d125 source/executable and229 inputs under ignored
+    `LocalReports/T04C-Context/BaselineFreeze/`; source-v2 development26/28,
+    held56/62 Alice,58/62 Oz,58/62 Pride. No new matcher claim; Pride differs
+    from the old source-v1 control, including one extra quiet timed lookup.
+    Protocol: [contextual-sentence-association.md](docs/decisions/contextual-sentence-association.md).
+  - Native development prototype reconstructs all205 control observations exactly;
+    unchanged36-case development result26/28 main,0 wrong and0/8 quiet. Generated
+    checks19+7+7+18 native and10 Python pass (also optimized Python). Candidate
+    source/ownership/intake review passed before candidate freeze. Full frozen
+    comparison:58/62 Alice,59/62 Oz,59/62 Pride; starts58/59,59/59,59/59 within2s.
+    Alice remains below95%: **no-go; T05 stays blocked.** Existing wrong Alice
+    lookup remains; no new wrong main lookup. Quiet timed3/7/7 and continuity2/1/0
+    remain separately reported, including two extra quiet continuity lookups.
+    All112 retained artifacts and476 input/control/development hash bindings
+    are unchanged.
+    No production matcher change or new physical-device result is claimed.
+  - Independent source/protocol/result reviews and exact four-document staged
+    review passed with no material findings after evaluator fixes/review. Fresh
+    frozen51 native and10 Python checks pass (normal/optimized); local links and
+    diff checks pass. Final status/timer wording receives follow-up review before
+    the separate task commit. This task completes a no-go experiment, not the gate.
+  - Tested direction: separate contextual ownership from literal correspondence,
+    qualify bounded spelling/contraction/hyphen relations, and preserve unknown
+    insertions as gaps. The reviewed protocol implements the owner's pause
+    preference without treating inferred continuity as measured voice timing.
+    All ten remaining failures are leading/trailing timing edges; Alice063's
+    canonical ownership/6-of7 coverage succeeds but its target precedes the
+    first original unit by129.796ms.
+  - [x] Diagnose remaining misses by actual source positions, ASR segment/observation
     and original timing. Distinguish internal gaps, uncertain source material,
     unsupported edges and fully unmatched sentences without relabeling samples.
-  - [ ] Freeze/review one bounded sentence-interval policy using independently
+  - [x] Freeze/review one bounded sentence-interval policy using independently
     matched source evidence. Preserve first-word/coverage/seek times and separate
     typed inferred continuity. Untimed/uncertain/extra/foreign content must veto
     unsupported bridges; no ratios, blind padding or threshold sweep on old labels.
-  - [ ] Evaluate every unchanged development main/negative case and preserve prior
+  - [x] Evaluate every unchanged development main/negative case and preserve prior
     successes, failures, labels and provenance. If justified, freeze/review the
     full-book context/ownership policy before the reused three-pair comparison.
-  - [ ] Integrate and validate a promising route on the physical phone with offline,
+  - [x] Integrate and validate a promising route on the physical phone with offline,
     long-input, cancellation/resume, source-locator and resource evidence; otherwise
     document a reproducible no-go and concrete next local/service proposal.
-  - [ ] Independently review the exact change, update SPEC/TASKS/report and make
+  - [x] Independently review the exact change, update SPEC/TASKS/report and make
     this task's separate detailed commit. T05 remains blocked without a route
     satisfying every unchanged feasibility criterion.
+
+- [ ] **T04D — Evaluate one staged ownership/acoustic-boundary composition**
+  - Depends on: T04B and T04C no-go results, T02A/T02B. Covers: R05, R07; SPEC §7.
+  - Direction: one fixed pipeline using T04C's qualified source ownership and
+    T04B's unchanged acoustic edge rule. No per-case best-of selection or new
+    timing/model threshold. This proposal is not an accepted app route.
+  - [ ] Freeze/review the complete source-v2 witness and composition contract.
+    Leading/final edges need actual complete literal source positions or an
+    entire admitted definite canonical group at the actual first/final source
+    positions; spelling variants/unproven joins cannot establish an edge.
+  - [ ] Preserve source-v2 control timing/lookup priority and literal coverage.
+    Keep typed contextual/continuity/acoustic evidence separate, with actual
+    observation-local features/admission and all original lexical/untimed/raw-gap
+    and competing-proposal vetoes. No global ratios or source-offset migration
+    by word value, no label edits or seek retiming.
+  - [ ] Run all36 unchanged development cases plus generated partial-canonical,
+    repeated-source, foreign/unknown/late-veto, source-order and boundary tests.
+    Freeze/review one executable/configuration/input closure before the complete
+    reused three-book held/reserve comparison; retain every failure/denominator.
+  - [ ] If promising, integrate separately versioned native contracts and verify
+    actual phone offline/long-input/cancellation/resume/source/resource behavior.
+    Otherwise document no-go and compare an independent local English provider,
+    or prepare a concrete service proposal before any authorized content upload.
+  - [ ] Update SPEC/TASKS/report, obtain independent exact review and make this
+    task's separate detailed commit. T05 remains blocked until the unchanged
+    three-pair/physical-device feasibility gate passes.
+  - Acceptance: evidence-based route decision; no claim that Mac/API support
+    proves phone feasibility. No new backend/service/content upload is authorized.
 
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04C with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04D with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

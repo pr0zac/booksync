@@ -205,14 +205,20 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   [local timing assessment](docs/decisions/local-timing-alternative.md).
 - T04B's source-verified acoustic endpoint prototype also has no accepted route:
   the frozen full-book comparison reaches95% coverage for Oz while Alice/Pride
-  remain below target. The next assessment distinguishes contextual sentence
-  association from exact word correspondence, with explicit substitution/tokenization
-  and true-insertion rules bounded by source/sequence evidence. It preserves the
-  confirmed internal-pause
-  behavior and distinguishes inferred continuity from word timing. Its source/
-  uncertainty rules need a separate reviewed protocol; no accuracy target or
-  privacy requirement changes. See the
+  remain below target. This motivated T04C's separate assessment of contextual
+  ownership, bounded source/sequence rules and typed inferred continuity. No
+  accuracy target or privacy requirement changed. See the
   [acoustic assessment](docs/decisions/acoustic-boundaries.md).
+- T04C's bounded contextual-ownership/3-second continuity experiment also has no
+  accepted route: its frozen current-source comparison reaches58/62 Alice and
+  59/62 Oz/Pride; Alice remains below95%. Existing control lookups/seek times and
+  all annotations remain unchanged. Additional quiet-point continuity lookups are
+  reported separately. This numerical failure precedes app/phone integration;
+  it does not prove that every on-device engine is infeasible. The next bounded
+  assessment composes qualified source ownership with the unchanged acoustic-
+  edge rule in one reviewed pipeline; an independent local English provider
+  remains the fallback before a separately scoped service proposal. See
+  [contextual association](docs/decisions/contextual-sentence-association.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
   held-out passages. Preserve timing resolution limitations in the report.
