@@ -24,6 +24,7 @@ format. Equal percentages through the files are not sufficient for alignment.
 | Test phone | iPhone 15 Pro running iOS 27.2, as reported by the owner. |
 | Processing | Prefer entirely on-device; a service-based pivot is acceptable if local processing proves inadequate. |
 | Synchronization | Sentence-level switching with live sentence highlighting. |
+| Highlight transitions | Up to 0.5 seconds of delay is acceptable, confirmed 2026-11-14; actual visible latency still needs device verification. |
 | Content | English ebooks with matching, unabridged English audiobooks. |
 | Initial preparation | Prepare the full pair before synchronized use; measure the actual wait before optimizing it. |
 | Inputs | One EPUB plus one MP3 or M4B selected from the phone's file system. |
@@ -222,10 +223,14 @@ Requirement IDs are referenced by the backlog and acceptance checks.
 - T04D's fixed source/acoustic composition reaches58/62 Alice and60/62 Oz/Pride;
   Alice still fails the unchanged strict fixed-moment95% gate. All eight remaining
   failures are leading timing edges, with first expected support74–351ms after
-  manually marked sentence onset. No app/phone route is accepted. The owner is
-  being asked to clarify acceptable highlight-transition latency; no tolerance
-  or changed criterion is assumed, and the original scores/annotations remain
-  immutable. See [staged composition](docs/decisions/staged-boundary-composition.md).
+  manually marked sentence onset. No app/phone route is accepted. The owner
+  confirmed accepting up to 0.5s highlight-transition delay on 2026-11-14. T04E's
+  separately reviewed joint source/onset check reaches 56/62, 61/62 and 61/62 at
+  1×, and 50/62, 58/62 and 61/62 at 0.75×. The current map remains a no-go:
+  later exact checkpoints had hidden additional over-budget onsets. Original
+  strict scores/annotations remain immutable. A new localized acoustic-onset
+  policy is proposed in T04F; no app/phone route is accepted. See
+  [transition latency](docs/decisions/highlight-transition-latency.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
   held-out passages. Preserve timing resolution limitations in the report.
@@ -430,16 +435,30 @@ specified a maximum preparation time; measure first and review the result.
 
 ### Alignment proof before full implementation
 
+The owner-confirmed 0.5s highlight-transition delay is assessed separately from
+strict fixed-moment accuracy. T04E reports exact mappings, permitted pending
+onset transitions and map/render latency separately, with unchanged source-first,
+literal word-coverage, seek, negative and adversarial checks. No timestamp padding or label
+edits are permitted. The budget is wall-clock delay at each supported playback
+rate; original-media maps remain unchanged. Actual phone display latency is still
+required. Detailed rules: [transition latency](docs/decisions/highlight-transition-latency.md).
+
 - Use at least three legally available matched English pairs, spanning both MP3
   and M4B. At least one is an 8+ hour audiobook. Include natural introductions,
   multiple chapters, silence, and repeated language.
 - Label at least 60 held-out sentence anchors per pair spread across beginning,
   middle, end, and chapter boundaries. Keep threshold-tuning samples separate.
-- On sampled main narration, at least 95% of anchors have a correct, trusted EPUB
-  sentence mapping; ambiguous/unmatched anchors count as misses. At least 95% of
-  trusted mapped anchors have sentence-start error of
-  at most two seconds against manual ground truth. Report coverage and error
-  separately so withholding matches cannot conceal poor coverage.
+- On sampled main narration, at least 95% of anchors per pair at every supported
+  rate must jointly have correct source correspondence and onset delay within
+  0.5 wall-clock seconds, including rendering. Source correspondence is an exact
+  trusted lookup or the narrowly defined pending-empty onset in T04E's contract;
+  the latter remains distinct from an actual trusted mapping at that instant.
+  Wrong, ambiguous, other unmatched and over-budget anchors count as failures.
+  At least 95% of joint-success anchors have expected-sentence seek-start error
+  of at most two original-media seconds against manual ground truth. Report
+  denominators and distinct sentence counts. Preserve original strict fixed-moment
+  accuracy and trusted-mapping timing scores separately; a later exact sample
+  cannot hide a late onset, and withholding matches cannot conceal poor coverage.
 - Include adversarial samples for repeated phrases, mismatched books, omitted
   prose, audio-only introductions, and transcription errors. No trusted
   wrong-chapter/wrong-book match in this fixture suite; document failures rather

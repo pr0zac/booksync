@@ -1,8 +1,9 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D, T02A and T02B deliverables complete.
-Feasibility still has no accepted route. T04E needs the owner's explicit
-transition-latency choice,2026-11-14. See Git history for separate
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E, T02A and T02B deliverables complete.
+Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
+delay; T04E records a numerical no-go, 2026-11-14.
+T04F proposes localized acoustic-onset estimation. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -471,7 +472,7 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     observation-local features/admission and all original lexical/untimed/raw-gap
     and competing-proposal vetoes. No global ratios or source-offset migration
     by word value, no label edits or seek retiming.
-  - [x] Run all36 unchanged development cases plus generated partial-canonical,
+  - [x] Run all 36 unchanged development cases plus generated partial-canonical,
     repeated-source, foreign/unknown/late-veto, source-order and boundary tests.
     Freeze/review one executable/configuration/input closure before the complete
     reused three-book held/reserve comparison; retain every failure/denominator.
@@ -486,31 +487,73 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: evidence-based route decision; no claim that Mac/API support
     proves phone feasibility. No new backend/service/content upload is authorized.
 
-- [ ] **T04E — Clarify transition latency and assess the next route**
+- [x] **T04E — Clarify transition latency and assess the next route**
   - Depends on: T04D's measured strict no-go and the owner's explicit choice.
-    Covers: R05, R07 and SPEC §7; no acceptance change is assumed.
-  - Blocker/input: acceptable highlight-transition delay was asked asynchronously
-    (0.5s,0.25s or current strict fixed-moment target). Existing results and all
-    labels remain unchanged; elapsed time is not approval of a new budget.
-  - [ ] Record the owner-confirmed choice in SPEC/TASKS. If a latency budget is
+    Covers: R05, R07 and SPEC §7.
+  - Owner confirmed up to 0.5s highlight-transition delay, 2026-11-14. This budget
+    does not alter old strict scores/labels or establish a phone result.
+    [Contract](docs/decisions/highlight-transition-latency.md),
+    [plan](docs/plans/2026-11-14-highlight-transition-latency.md).
+  - Evidence: 28 Python checks pass normal/optimized; three development runs are
+    byte-identical. Original strict main results remain 28/28 development and
+    58/62,60/62,60/62 held. Reviewed frozen joint source/onset results at 1× are
+    56/62,61/62,61/62; at 0.75× 50/62,58/62,61/62. All joint-success seeks meet 2s;
+    negative/typed-gap/old-strict metrics and labels remain unchanged.
+    **No-go at required supported rates**, before any new phone integration.
+    Exact freeze: 13 artifacts / 1060 distinct bindings; 1042 consumed inputs and native
+    current-source/eligible/split/history label validation. No failed books.
+  - Source/protocol/development and exact freeze reviews pass; loaded-module
+    identity finding fixed with an isolated failing regression and follow-up.
+    Independent full result/provenance recomputation and exact four-document
+    staged review pass without material findings. Final completion/review wording
+    receives follow-up review before this task's separate commit. Completion
+    records a measured no-go, not an accepted app/phone route.
+  - [x] Record the owner-confirmed choice in SPEC/TASKS. If a latency budget is
     chosen, define/review how transition latency and stable source coverage are
     measured separately without timestamp padding, relabeling, hidden misses or
     relaxing wrong-book/chapter rejection. Preserve every old strict result.
-  - [ ] Implement/freeze one resulting presentation/evaluation or genuinely new
+  - [x] Implement/freeze one resulting presentation/evaluation or genuinely new
     temporal-provider contract and compare all original development/held cases
     with prior use disclosed. Do not repeat unchanged failed small.en/CTC routes.
-  - [ ] If promising, validate native versioned artifacts and the actual phone
+  - [x] If promising, validate native versioned artifacts and the actual phone
     source/offline/long-input/cancellation/resume/resource/locator behavior before
     accepting a route. Otherwise record no-go and an explicit next proposal.
-  - [ ] Obtain independent exact review, update evidence/status and create this
+  - [x] Obtain independent exact review, update evidence/status and create this
     task's separate detailed commit. No service/content upload is authorized.
   - Acceptance: an explicit requirement choice and evidence-based route decision;
     Mac scores alone do not unlock T05 or establish phone feasibility.
 
+- [ ] **T04F — Evaluate localized source-owned acoustic-onset estimation**
+  - Depends on: T04E's measured delay-budget no-go and retained T04A/C/D evidence.
+    Covers: R05, R07 and SPEC §7.
+  - Proposed direction: [next local proposal](docs/decisions/highlight-transition-latency.md#concrete-next-local-proposal).
+    This is a new temporal policy, not acceptance of the failed 6/28 CTC route.
+    No new dependency, model or content upload is selected.
+  - [ ] Prospectively define/review deterministic ASR-derived source-owned islands,
+    text/whole-unit/canonical handling, unsupported-symbol exclusions, source-frame
+    clocks, repeated-word ambiguity, acoustic confidence/blank treatment, bounded
+    work and cancellation. Retain independent source-first/coverage evidence.
+  - [ ] Add meaningful generated posterior/onset/infeasibility/resource tests
+    with a small independent exhaustive oracle. Implement bounded uncertainty
+    estimation without treating a conditional forced-text path as voice proof.
+  - [ ] Verify every original model/asset/clip/origin/emission/completion binding;
+    compare all 36 unchanged development cases with all failures/negatives. Do not
+    use expected label text, guess unsupported words or select favorable onsets.
+  - [ ] If development supports it, freeze/review one complete full-book policy,
+    then evaluate the reused three-pair labels at the fixed rates with all source,
+    seek, negative, adversarial and prior-result comparisons. Otherwise record no-go.
+  - [ ] If promising, integrate native versioned artifacts and verify actual phone
+    source/offline/long/resume/resource/locator/visible-latency behavior; otherwise
+    provide a concrete next route decision without an unauthorized upload.
+  - [ ] Obtain independent exact review, update evidence/status and make this
+    task's separate detailed commit. T05 requires an accepted complete route.
+  - Acceptance: a measured local route or reproducible no-go, with original labels
+    and prior failures preserved; no phone claims from target-centered Mac excerpts.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04E with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04F with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
