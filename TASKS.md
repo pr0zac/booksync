@@ -1,10 +1,11 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
-T04F and T04G record further measured no-go results. T04H scopes a public-only
-off-phone phonetic timing assessment. See Git history for separate detailed task
+T04F and T04G record further measured no-go results. T04H records a prospective
+source-policy no-go before acoustic execution; T04I carries the unassessed
+phonetic provider forward after an uncertainty-provenance gate. See Git history for separate detailed task
 commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -625,38 +626,84 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: accepted complete local route or reproducible measured no-go with
     a concrete next decision; no partial prototype unlocks T05.
 
-- [ ] **T04H — Assess isolated off-phone phonetic timing**
+- [x] **T04H — Assess isolated off-phone phonetic timing**
   - Depends on: T04G's no-go and preserved native C source qualification/E event.
     Covers: R04, R05, R07 and SPEC §7; public feasibility assessment only.
-  - Deliverable: one pinned English phonetic alignment experiment on this Mac,
-    starting with MFA compatibility/asset/license verification, or a reproducible
-    unsupported-runtime/no-go result and concrete next decision. See
-    [G's scoped proposal](docs/reports/t04g-upgraded-local-provider.md#concrete-next-decision).
-  - [ ] Define/review contract and plan; verify isolated repository-owned runtime,
-    exact model/dictionary/tool assets and licenses. No machine-wide changes,
-    backend, service account, private upload or deployment selection.
-  - [ ] Prospectively freeze native C source-qualified input units, actual ASR
-    transcript/context, connected admissions, pronunciation/OOV/phone projection,
-    source/time confidence, unknown/foreign exclusions, bounded processing and
-    failure/resume identity. Acoustic evidence cannot add source words or proof.
-  - [ ] Implement meaningful generated guards/tests and independent exact/fix
-    review, then prepare/freeze/review all36 public predictions before unchanged
-    native source-v2/E scoring. Retain every original failure and negative;
-    no old timestamp fallback, expected-text prompt, crop/path tuning or label edit.
-  - [ ] If insufficient, record reproducible no-go. If promising, scope/review
-    full-context and equivalent phone/locator/visible-latency verification, then
-    make Mac-companion/cloud data flow, payload, encryption, retention/deletion,
-    network/storage and costs concrete before any private-transfer decision.
-  - [ ] Update SPEC/TASKS/report, complete checks and independent exact review,
-    and make this task's separate detailed commit. Public Mac timing alone does
-    not accept a product route or unlock T05.
-  - Acceptance: reproducible provider assessment and next decision, or accepted
-    complete route only after explicitly scoped deployment and equivalent gates.
+  - Deliverable: runtime/assets and prospective source-policy assessment, with an
+    evidence-based early stop if its fixed inputs cannot meet the declared gate.
+    The original acoustic experiment remains explicitly unexecuted and is carried
+    into T04I; no phonetic accuracy/compatibility conclusion follows from this stop.
+  - Result: the correct intended fixed-opaque policy guarantees unavailable
+    Pride development-003 at7202.281778s, inside native raw-uncertain
+    [7194.58,7205.5]. All36 original plans were assessed; exactly1 is necessarily
+    unavailable before decoding. The experiment's zero-unavailable precondition
+    therefore cannot pass. This is a prospective protocol no-go, not a failed
+    model run or a product requirement that all uncertain passages disappear.
+    Source/audio/annotations and the owner's0.5s budget remain unchanged.
+  - [x] Verify isolated arm64 MFA3.4.3/Python3.12.16/Kalpy0.10.5 runtime,
+   226 exact packages,27727 regular files/1818 raw internal symlinks,14 pinned
+    public acoustic/dictionary/license assets, version/help/import/schema and
+    generated26-table SQLite behavior. Independent exact intake review passed.
+    No machine-wide change, server, backend, private transfer or deployment choice.
+  - [x] Define/review the source/clock/OOV/phone/closure/process protocol and freeze
+    the original36 source-only case plans. The first adapter freeze has material
+    implementation findings and is unexecuted; its availability bug is distinct
+    from the correctly implemented policy's prospective blocker. Later ignored
+    fixes/snapshot are unapproved for acoustic execution.71 generated adapter
+    checks pass normal/-O on host and pinned sandboxed Python; they prove no
+    acoustic compatibility, physical timing or phone behavior.
+  - [x] Reproduce the prerequisite no-go with a separate source-only audit:
+   6 focused tests normal/-O, all36 original cases, exact native fixed-range
+    provenance, two identical runs,1421 bound inputs and full-prefix pre/post
+    checks. No model/audio jobs or annotation-value reads. Independent exact
+    audit/hash/fix review and all36 original-export recomputation passed with no
+    material remaining findings for this bounded assessment. Acoustic code is
+    unapproved. Final tracked changes receive exact staged review before commit.
+  - Deferred to T04I: complete/review the acoustic adapter/input closure; prepare
+    and freeze all36 predictions/failures before unchanged native source-v2/E
+    scoring, reproduction, independent numerical review and any conditional
+    full-context/product/phone gates. None of those checks ran or passed in H.
+  - [x] Update SPEC/TASKS/report, complete independent exact review and make
+    this task's separate detailed commit. No complete route; T05 remains blocked.
+  - Evidence: [contract](docs/decisions/phonetic-timing.md),
+    [plan](docs/plans/2026-11-14-phonetic-timing.md),
+    [report](docs/reports/t04h-phonetic-timing.md). Acceptance for this bounded
+    assessment is reproducible runtime/source-policy evidence and a concrete next
+    task; acoustic provider acceptance remains outstanding.
+
+- [ ] **T04I — Resolve source-uncertainty provenance and resume phonetic feasibility**
+  - Depends on: T04H's prospective no-go. Covers: R04, R05, R07; public-only.
+  - Deliverable: a reviewed, executable source-uncertainty contract with no known
+    impossible prerequisite, then the still-unassessed fixed phonetic provider
+    experiment; or a reproducible evidence-based route no-go and next decision.
+  - Trace all205 existing native observations/joins, distinguishing raw stitching
+    uncertainty, later source-boundary reconciliation and genuinely untimed or
+    unqualified material. Preserve original artifacts and exact lineage; use
+    source evidence only for this policy work, without annotation values or
+    expected text/onsets. Reuse completed transcripts; no new phone preparation.
+  - Define/review a general rule prospectively. Never suppress an exclusion,
+    change an annotation, remove a test case or relax source/onset/seek thresholds
+    to make the known checkpoint pass. Unknown/untimed support stays explicit;
+    any replacement needs original-unit/canonical source proof, actual phonetic
+    support and complete bounded exclusion/order/connected-admission checks.
+  - If justified, revise/freeze the complete adapter and config/input closure,
+    resolve/follow up all material review findings and pass meaningful generated
+    guards before any model/fixture audio. Runtime installation alone is not
+    acoustic compatibility or a selected Mac/cloud product route.
+  - Prepare all36 original outcomes before unchanged native source-v2/E scoring
+    at every supported rate. Keep strict/trusted/expected-seek/quiet/text-only/
+    gap/unavailable denominators and all failures; reproduce and independently
+    recompute results. No old timestamp fallback or favorable crop/path/model sweep.
+  - A promising development result still requires reviewed full-context/held-out
+    and equivalent app/phone/locator/visible-latency gates. Make any Mac-companion/
+    service data flow and costs concrete before a private-transfer decision.
+  - Update SPEC/TASKS/report; obtain independent exact/fix review and make its
+    separate detailed commit only when the bounded assessment is complete.
 
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04H with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04I with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

@@ -236,9 +236,17 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   T04G's upgraded compressed large-v3 Turbo/fresh-source experiment also fails:
   strict development is9/11 Alice,6/6 Oz and10/11 Pride; joint at1× is8/11,
   6/6 and9/11. All36 outcomes are available and all8 quiet checks unmatched;
-  Alice has two premature next-sentence lookups. No complete route passes all rates. No app/phone route is accepted. The next scoped option
-  is a public-only off-phone Mac phonetic timing experiment, with deployment/
-  private-transfer decisions separate. See the
+  Alice has two premature next-sentence lookups. No complete route passes all
+  rates; no app/phone route is accepted. T04H's public-only Mac phonetic
+  assessment verifies its
+  isolated runtime/assets but stops before any model/audio execution: a retained
+  native raw-uncertain interval guarantees one of36 planned targets is unavailable
+  under the intended policy, preventing the trial's zero-unavailable precondition.
+  This prospective source-policy no-go is not phonetic accuracy or acoustic
+  compatibility evidence. T04I audits uncertainty provenance before resuming the
+  unassessed provider. The source/onset/seek targets and all annotations stay
+  unchanged; deployment/private-transfer decisions remain separate. See the
+  [phonetic assessment](docs/reports/t04h-phonetic-timing.md),
   [upgraded-provider report](docs/reports/t04g-upgraded-local-provider.md),
   [localized-onset report](docs/reports/t04f-localized-acoustic-onsets.md) and
   [transition latency](docs/decisions/highlight-transition-latency.md).
