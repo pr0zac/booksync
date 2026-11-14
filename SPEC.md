@@ -243,10 +243,20 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   native raw-uncertain interval guarantees one of36 planned targets is unavailable
   under the intended policy, preventing the trial's zero-unavailable precondition.
   This prospective source-policy no-go is not phonetic accuracy or acoustic
-  compatibility evidence. T04I audits uncertainty provenance before resuming the
-  unassessed provider. The source/onset/seek targets and all annotations stay
+  compatibility evidence. T04I replays all202 native seams with old-output byte
+  identity:179 source-refined and23 unresolved. Its reviewed experimental derived
+  rule keeps all raw provenance, with untimed + global unresolved seams absolute.
+  Source refinement adds no timing/support and changes no qualification/admission;
+  all original36 source-only prechecks clear the known availability blocker. The
+  fixed public Mac phonetic trial executes/reproduces all36 cases, but only32
+  are available. Strict development is10/11 Alice,5/6 Oz and5/11 Pride; joint
+  source/onset at1x is6/11,5/6 and4/11, and no pair meets95% joint coverage at
+  any supported rate. Four opaque targets and every original denominator remain.
+  No route is accepted; a source/support-fate audit precedes another timing change.
+  The source/onset/seek targets and all annotations stay
   unchanged; deployment/private-transfer decisions remain separate. See the
-  [phonetic assessment](docs/reports/t04h-phonetic-timing.md),
+  [source/phonetic result](docs/reports/t04i-source-uncertainty.md),
+  [phonetic prerequisite](docs/reports/t04h-phonetic-timing.md),
   [upgraded-provider report](docs/reports/t04g-upgraded-local-provider.md),
   [localized-onset report](docs/reports/t04f-localized-acoustic-onsets.md) and
   [transition latency](docs/decisions/highlight-transition-latency.md).

@@ -1,12 +1,12 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
-source-policy no-go before acoustic execution; T04I carries the unassessed
-phonetic provider forward after an uncertainty-provenance gate. See Git history for separate detailed task
-commits.
+source-policy no-go before acoustic execution. T04I resolves that prerequisite and
+records a reproduced phonetic no-go. T04J audits missing/late support before another
+alignment change. See Git history for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -671,12 +671,31 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     assessment is reproducible runtime/source-policy evidence and a concrete next
     task; acoustic provider acceptance remains outstanding.
 
-- [ ] **T04I — Resolve source-uncertainty provenance and resume phonetic feasibility**
+- [x] **T04I — Resolve source-uncertainty provenance and resume phonetic feasibility**
   - Depends on: T04H's prospective no-go. Covers: R04, R05, R07; public-only.
   - Deliverable: a reviewed, executable source-uncertainty contract with no known
     impossible prerequisite, then the still-unassessed fixed phonetic provider
     experiment; or a reproducible evidence-based route no-go and next decision.
-  - Trace all205 existing native observations/joins, distinguishing raw stitching
+  - Result: **measured no-go**, reproduced and independently recalculated.
+    Source-only replay covers205 observations/202 joins (179 source-refined,
+   23 unresolved), preserving F/D bytes. Derived source policy clears the known
+    prerequisite without changing qualification/admissions. Corrected phonetic
+    runs complete every original36 case:32 available/4 opaque targets unavailable.
+    Strict Alice10/11, Oz5/6, Pride5/11; joint at1x6/11,5/6,4/11. Every pair fails
+   95% joint coverage at every rate. No wrong lookup among20 trusted hits;8 misses.
+    Quiet0/8 lookups includes2 unavailable negatives (only6 successful checks).
+    Text-only/nonempty gaps/full-context/held/app/phone are not measured here.
+  - Verification:35 source guards/four native suites,101 acoustic guards and
+   16 scorer guards; pinned restricted normal/optimized acoustic checks pass.
+    Independent exact producer/fix/output/evaluator and stdlib-only numeric/repeat
+    reviews pass.72 process jobs per acoustic run complete; actual cached reuse
+    revalidates all36 without restarting jobs and preserves its completion receipt.
+    Earlier invalid attempts remain preserved; no label/threshold/model/crop sweep.
+  - Evidence: [contract](docs/decisions/source-uncertainty-provenance.md),
+    [plan](docs/plans/2026-11-14-source-uncertainty.md),
+    [result/proof boundaries](docs/reports/t04i-source-uncertainty.md).
+    No accepted app/phone route. Next: T04J support-fate audit.
+  - Trace all205 existing native observations and their202 adjacent joins, distinguishing raw stitching
     uncertainty, later source-boundary reconciliation and genuinely untimed or
     unqualified material. Preserve original artifacts and exact lineage; use
     source evidence only for this policy work, without annotation values or
@@ -700,10 +719,30 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Update SPEC/TASKS/report; obtain independent exact/fix review and make its
     separate detailed commit only when the bounded assessment is complete.
 
+- [ ] **T04J — Audit missing and late support before another timing change**
+  - Depends on: T04I's reproduced no-go. Covers: R04, R05, R07; existing public
+    artifacts only. No new inference or phone preparation is needed for this audit.
+  - Deliverable: an independently reviewed all36-case fate table separating
+    original native source qualification/first-word occurrence, crop/admission,
+    raw physical support, opaque/context veto, removal/connected-component closure,
+    first-and80% coverage and final lookup/seek/onset. Trace every missing and late
+    main anchor, retain quiet/unavailable cases and exact original denominators.
+  - Preserve existing source, labels, models, plans, thresholds and result bytes.
+    Distinguish a source-only impossibility from measured acoustic error and an
+    unresolved hypothesis. Do not retime, promote source, move a cut, suppress a
+    veto, change a label or select another provider during diagnosis.
+  - Review a concrete next protocol only after causes are established; any new
+    candidate still needs complete prospective code/input/config/guard review and
+    closed prediction/scoring/reproduction gates. No private transfer/deployment
+    or on-device route is selected by this task.
+  - Acceptance: complete lineage for all36 cases, independent calculation/fix
+    review, source/model/result identity unchanged, spec/task/report updated and
+    a separate detailed commit. T05 remains blocked without an accepted route.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04I with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04J with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
