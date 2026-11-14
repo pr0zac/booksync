@@ -1,7 +1,7 @@
 # BookSync implementation task list
 
 Status: T00–T04, T04A and T04B deliverables complete; feasibility has no-go results.
-T02A extraction/versioning is complete; T02B source lineage precedes T04C,
+T02A extraction/versioning and T02B source lineage are complete; T04C is next,
 2026-11-13. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
@@ -350,27 +350,47 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     no stale-map reuse or hidden annotation edits. Phone route proof remains
     required before unlocking T05.
 
-- [ ] **T02B — Prove source lineage across unannotated sentence merges**
+- [x] **T02B — Prove source lineage across unannotated sentence merges**
   - Depends on: T02A. Covers: R03, R05; source-only evaluation compatibility.
   - Measured blocker: Pride v2 restores56 image-letter sentences. Seven MR.
     abbreviations merge14 old sentence entries into7 new entries (6695→6688).
     Every development/held-out/history referenced sentence ID remains present,
     but the complete T02A bijection fails. No Pride view is published.
-  - [ ] Freeze/review an explicit source-lineage protocol; preserve the failed
+  - [x] Freeze/review an explicit source-lineage protocol; preserve the failed
     strict-bijection run and every original label/index byte. Do not force IDs,
     change segmentation to fit old labels, or relax alignment accuracy targets.
-  - [ ] Reconstruct the complete v1 text-node partition from actual canonical
-    resources and verify all old IDs/text/words before deriving lineage. Account
+  - [x] Reconstruct the complete v1 text-node partition from actual canonical
+    resources and verify all old IDs/text/words before deriving lineage. A
+    separately versioned literal apostrophe-subdivision witness may prove the
+    measured iPhone/Mac one-word→two-word source granularity difference, with
+    actual piece/quote DOM ranges and complete word-list hashes. No arbitrary
+    split, substitution, join or source/annotation change is allowed. Account
     for every old/new sentence and prove ordered source-range union/containment
     for changed unannotated partitions; reject ambiguous or unexplained changes.
-  - [ ] Require each referenced development/main/negative/history sentence to
+  - [x] Require each referenced development/main/negative/history sentence to
     retain its exact original source anchor and ID; fail any affected annotated
     partition, split-exclusion collision or distinct-sentence-count change.
     Keep every role, time, count and exclusion unchanged in separate
     source-v2 views. Use the actual app semantic index for evaluation.
-  - [ ] Rebuild/freeze the proof and all views with bound original/new hashes;
+  - [x] Rebuild/freeze the proof and all views with bound original/new hashes;
     test changed/ambiguous/annotated merges and immutable originals. Obtain
     independent exact review and this task's separate detailed commit.
+  - Results: all11113 original rows map to11106 actual current rows: Alice1890,
+    Oz2528 and Pride6695→6688 with seven unannotated merges. All9 development/
+    held/history views preserve roles/times/counts and full exclusions. Main
+    counts62/62/62 and distinct-main62/62/61 remain unchanged. One explicit Pride
+    apostrophe witness proves original `[james,s]` against native `[james's]`;
+    no source or annotation bytes are changed. T02A strict failures stay retained.
+  - Verification:155 Mac tests;13 Python tests;122 simulator executions passed
+    (66 methods,10 planned skips,0 failures); unsigned generic iPhone Release
+    build passed. All226 original artifact hashes and all3 current v2 index
+    hashes remain identical. The final22-file source/tool freeze and native
+    ledgers bind the actual proofs. No phone/ASR/accuracy claim. Independent
+    exact18-file review approved with no material findings, including independent
+    verification of all rows, the actual EPUB apostrophe witness, nine views,
+    complete expected inputs, all226 original pins and22 frozen source hashes.
+    Final completion-document review is recorded in the task commit. Evidence:
+    [source-lineage.md](docs/decisions/source-lineage.md).
   - Acceptance: explicit complete source lineage and unchanged annotated anchors;
     no silent non-bijective migration. This proposed engineering protocol is not
     an owner decision or new alignment/physical-device proof.

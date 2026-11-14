@@ -290,10 +290,13 @@ identity recipe. It exports actual image/text ranges, original identity anchors
 and word sources. The Python wrapper reads bounded original EPUB ZIP entries,
 requires a complete ordered v1/v2 bijection and writes separate label/history
 views changing only source-version/signature headers. Original files stay intact.
-Pride currently fails this bijection because seven restored MR. abbreviations
-merge old sentence entries; no Pride view is published. See
-[the T02A report](docs/decisions/drop-cap-indexing.md) for evidence and T02B's
-required follow-up before full three-pair evaluation.
+Pride fails this strict bijection because seven restored MR. abbreviations merge
+old entries. The separate explicit T02B lineage workflow accounts for every
+original/current partition, rejects any merge referenced by labels/history,
+and records one literal apostrophe word-subdivision witness. Its nine proven
+views preserve all original annotation fields except the two source headers.
+See [T02A](docs/decisions/drop-cap-indexing.md) and
+[T02B](docs/decisions/source-lineage.md) for evidence and limitations.
 
 ```sh
 swift build --jobs 2 --product BookSyncSourceIndexLab
@@ -307,3 +310,20 @@ default caches. Pass a new `--output` directory, the original `--epub` and
 all media, resource jobs, indexes and derived views in ignored local storage.
 The manifest binds original inputs, new index, native proof, executable and
 wrapper hashes. This is source compatibility evidence, not alignment accuracy.
+
+For the explicit lineage workflow, use a frozen input plan containing all three
+roles (`development`, `heldOut`, `historicalDevelopmentExclusions`) and the prior
+evaluation manifest/hash. Each declared original is checked against that prior
+freeze, including expected anchor/main/distinct-main counts.
+
+```sh
+python3 Scripts/prepare_source_lineage_views.py --help
+python3 -m unittest discover -s Scripts/tests -p 'test_source*views.py'
+```
+
+Pass `--epub`, `--original-index`, `--current-index`, `--native-tool`, `--input-plan`
+and a new `--output` directory. It preserves current index bytes and retains the
+native verifier. Successful views and their manifest publish together under
+`views/`; failed attempts have no published view set. Artifacts are processor/
+source-signature specific. Do not substitute Mac compatibility for device-source
+or accuracy proof, or mix source-v1/v2 maps and labels.

@@ -139,13 +139,18 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   boundaries and a conservative single-letter alternative at the first prose
   word; general CSS visibility is verified when WebKit resolves it. Index schema2
   retains the exact v1 text-anchor ID when sentence boundaries are unchanged.
-  Original annotations remain immutable; a source-version view requires an
-  explicit source correspondence proof. Pride's abbreviation-induced sentence
-  merges currently fail the strict T02A bijection and receive no migrated view.
-  A separate T02B source-lineage assessment must account for every old/new
-  partition and retain every annotated sentence's original source range before
-  the v2 three-pair evaluation can continue. See
-  [drop-cap indexing](docs/decisions/drop-cap-indexing.md).
+  Original annotations remain immutable. T02A retains its strict whole-index
+  bijection rule and explicit Pride rejection. T02B separately proves complete
+  source lineage for seven unannotated merges and creates source-v2 views only
+  for unchanged annotated identities/ranges. Every old/new row and all historical
+  exclusions remain accounted for. A measured iPhone/Mac word-granularity
+  difference uses one typed native-word→two-old-word proof at an actual internal
+  apostrophe, with raw DOM piece/quote ranges and complete word-list hashes.
+  The actual current semantic index, annotation fields and accuracy targets are
+  unchanged. The source-only Mac proof permits the next evaluation; it does not
+  establish phone or alignment feasibility. See
+  [drop-cap indexing](docs/decisions/drop-cap-indexing.md) and
+  [source lineage](docs/decisions/source-lineage.md).
 - A settled user page change while in read mode makes the first fully visible
   sentence the reading anchor. Opening a book, repagination, restoring a location,
   or programmatic movement must not create new reading progress by itself.

@@ -5,6 +5,10 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+		"2EEFE22B6B0381545C25C99F" = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/PublicationIndex/LegacyWordProjectionTests.swift"; sourceTree = SOURCE_ROOT; };
+		"E871252A7CF1B313530975B1" = { isa = PBXBuildFile; fileRef = "2EEFE22B6B0381545C25C99F"; };
+		"60D279E8205FE968BBACDB54" = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/PublicationIndex/SourceLineageTests.swift"; sourceTree = SOURCE_ROOT; };
+		"365449629F0A0B71EF4324C1" = { isa = PBXBuildFile; fileRef = "60D279E8205FE968BBACDB54"; };
 		"D1451FA5380A4E909822502E" = {
 			isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncAlignment;
 		};
@@ -434,6 +438,8 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+				"E871252A7CF1B313530975B1",
+				"365449629F0A0B71EF4324C1",
 				"CD1BA85C95984AA0A2CFA6B3",
 				"000000000000000000000016",
 				"FC0000000000000000000008",
@@ -524,6 +530,8 @@
 			"isa" = "PBXGroup";
 			"sourceTree" = "<group>";
 			"children" = (
+				"2EEFE22B6B0381545C25C99F",
+				"60D279E8205FE968BBACDB54",
 				"31092A361892436BA0903FED",
 				"298A8FE772B643A5B4E4793C",
 				"000000000000000000000001",

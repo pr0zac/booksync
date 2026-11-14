@@ -70,11 +70,16 @@ struct SourceIndexLab {
     }
     static func main() {
         let args = CommandLine.arguments
-        guard args.count == 5 else {
-            FileHandle.standardError.write(Data("Usage: BookSyncSourceIndexLab <index|verify> <resource-job.json> <index-v2.json> <proof.json>\n".utf8)); exit(2)
+        guard args.count == 5 || (args.count == 6 && args[1] == "lineage") else {
+            FileHandle.standardError.write(Data("Usage: BookSyncSourceIndexLab <index|verify> <resource-job.json> <index-v2.json> <proof.json>\n       BookSyncSourceIndexLab lineage <resource-job.json> <index-v1.json> <index-v2.json> <proof.json>\n".utf8)); exit(2)
         }
         do {
-            try run(mode: args[1], jobURL: URL(filePath: args[2]), indexURL: URL(filePath: args[3]), proofURL: URL(filePath: args[4]))
+            if args[1] == "lineage", args.count == 6 {
+                try runLineage(jobURL: URL(filePath: args[2]), originalURL: URL(filePath: args[3]),
+                    currentURL: URL(filePath: args[4]), proofURL: URL(filePath: args[5]))
+            } else {
+                try run(mode: args[1], jobURL: URL(filePath: args[2]), indexURL: URL(filePath: args[3]), proofURL: URL(filePath: args[4]))
+            }
             print("Source projection verified; no annotation or audio input changed.")
         } catch {
             FileHandle.standardError.write(Data("Source projection failed (structured code: \((error as NSError).code)).\n".utf8))
