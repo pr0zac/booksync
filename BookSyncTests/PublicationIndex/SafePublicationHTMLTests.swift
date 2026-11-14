@@ -4,6 +4,22 @@ import SwiftSoup
 import Testing
 
 struct SafePublicationHTMLTests {
+    @Test("Drop-cap annotation retains the actual image, text nodes and child order")
+    func preservesDropCapDOM() throws {
+        let original = "<p>“<span>\n<img alt='W' src='letter.svg' style='width:2em'/>\n</span>HEN it glowed.”</p>"
+        let document = try SwiftSoup.parse(SafePublicationHTML.sanitize(original))
+        let image = try #require(document.select("img").first())
+        #expect(try image.attr("src") == "letter.svg")
+        #expect(try image.attr("style") == "width:2em")
+        #expect(!image.hasAttr("data-booksync-image-letter")) // newline AFTER image prevents joining
+        #expect(image.parent()?.getChildNodes().count == 3)
+        let adjacent = original.replacingOccurrences(of: "/>\n</span>", with: "/></span>")
+        let marked = try SwiftSoup.parse(SafePublicationHTML.sanitize(adjacent))
+        #expect(try marked.select("img").first()?.attr("data-booksync-image-letter") == "W")
+        #expect(marked.body()?.getChildNodes().count == 1)
+        #expect(try HTMLSentenceIndexer.index(html: adjacent, href: "one.xhtml", fingerprint: "fixture") ==
+            HTMLSentenceIndexer.index(html: SafePublicationHTML.sanitize(adjacent), href: "one.xhtml", fingerprint: "fixture"))
+    }
     @Test("Publication scripts, redirects, frames, and event handlers are removed")
     func removesActiveContent() throws {
         let output = try SafePublicationHTML.sanitize("""

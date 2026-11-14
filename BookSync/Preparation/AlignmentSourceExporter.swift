@@ -5,23 +5,6 @@ import Foundation
 /// The same protected Readium resources used by the reader supply evaluation IDs.
 @MainActor
 enum AlignmentSourceExporter {
-    private struct Sentence: Encodable {
-        let id: String
-        let href: String
-        let text: String
-        let words: [String]
-        init(_ value: IndexedSentence) {
-            id = value.id; href = value.href; text = value.originalText; words = value.words.map(\.value)
-        }
-    }
-    private struct Snapshot: Encodable {
-        let schema: Int
-        let sourceIndexVersion: Int
-        let sourceIndexSignature: String
-        let bookSHA256: String
-        let indexingSeconds: Double
-        let sentences: [Sentence]
-    }
     static func export(_ sample: TranscriptionBenchmarkSample) async throws -> URL {
         try Task.checkCancellation()
         guard let name = sample.bookFilename else { throw TranscriptError.invalidData }
@@ -32,13 +15,12 @@ enum AlignmentSourceExporter {
         let session = try await PublicationSession.open(file: source)
         try Task.checkCancellation()
         let elapsed = start.duration(to: .now).components
-        let snapshot = Snapshot(schema: 1, sourceIndexVersion: HTMLSentenceIndexer.schemaVersion,
-            sourceIndexSignature: "html-index-\(HTMLSentenceIndexer.schemaVersion)|\(ProcessInfo.processInfo.operatingSystemVersionString)",
+        let snapshot = SourceIndexSnapshot(
             bookSHA256: fingerprint, indexingSeconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18,
-            sentences: session.sentences.map(Sentence.init))
+            sentences: session.sentences)
         let data = try JSONEncoder().encode(snapshot)
         try Task.checkCancellation()
-        let destination = URL.cachesDirectory.appending(path: name.replacingOccurrences(of: ".epub", with: ".index.json"))
+        let destination = URL.cachesDirectory.appending(path: name.replacingOccurrences(of: ".epub", with: ".index-v2.json"))
         try data.write(to: destination, options: .atomic)
         return destination
     }

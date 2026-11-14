@@ -40,6 +40,9 @@ public struct EvaluationAnchor: Codable, Equatable, Sendable {
 }
 
 public struct EvaluationLabelSet: Codable, Equatable, Sendable {
+    /// Only migration/history tools may opt into source-v1 accuracy labels.
+    /// This never accepts the obsolete cue-based label schema1.
+    public static let allowLegacySourceIndex = CodingUserInfoKey(rawValue: "booksync.allowLegacySourceIndex")!
     public let schema: Int
     public let pairID: String
     public let bookSHA256: String
@@ -53,7 +56,7 @@ public struct EvaluationLabelSet: Codable, Equatable, Sendable {
     public let anchors: [EvaluationAnchor]
     public let gaps: [AudioTimeRange]
     public init(pairID: String, bookSHA256: String, audioSHA256: String, sourceIndexSignature: String, audioDuration: Double,
-                split: EvaluationSplit, method: AnnotationMethod, anchors: [EvaluationAnchor], gaps: [AudioTimeRange] = []) throws {
+                split: EvaluationSplit, method: AnnotationMethod, anchors: [EvaluationAnchor], gaps: [AudioTimeRange] = [], sourceIndexVersion: Int = 2) throws {
         guard !pairID.isEmpty, pairID.utf8.count <= 256, audioDuration.isFinite, audioDuration > 0,
               Self.fingerprint(bookSHA256), Self.fingerprint(audioSHA256), !anchors.isEmpty,
               !sourceIndexSignature.isEmpty, sourceIndexSignature.utf8.count <= 512 else { throw AlignmentError.invalidInput }
@@ -67,7 +70,8 @@ public struct EvaluationLabelSet: Codable, Equatable, Sendable {
             }
         }
         guard gaps.allSatisfy({ $0.end <= audioDuration }) else { throw AlignmentError.invalidInput }
-        schema = 2; sourceIndexVersion = 1
+        guard [1, 2].contains(sourceIndexVersion) else { throw AlignmentError.incompatibleArtifacts }
+        schema = 2; self.sourceIndexVersion = sourceIndexVersion
         annotationProtocol = method == .humanListening ? "fixed-moment-v2" : "synthetic"
         self.sourceIndexSignature = sourceIndexSignature
         self.pairID = pairID; self.bookSHA256 = bookSHA256.lowercased(); self.audioSHA256 = audioSHA256.lowercased()
@@ -97,12 +101,14 @@ public struct EvaluationLabelSet: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey { case schema, pairID, bookSHA256, audioSHA256, sourceIndexVersion, sourceIndexSignature, audioDuration, split, method, annotationProtocol, anchors, gaps }
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        guard try c.decode(Int.self, forKey: .schema) == 2, try c.decode(Int.self, forKey: .sourceIndexVersion) == 1 else { throw AlignmentError.incompatibleArtifacts }
+        let version = try c.decode(Int.self, forKey: .sourceIndexVersion)
+        guard try c.decode(Int.self, forKey: .schema) == 2,
+              version == 2 || (version == 1 && decoder.userInfo[Self.allowLegacySourceIndex] as? Bool == true) else { throw AlignmentError.incompatibleArtifacts }
         let method = try c.decode(AnnotationMethod.self,forKey:.method)
         guard try c.decode(String.self,forKey:.annotationProtocol) == (method == .humanListening ? "fixed-moment-v2" : "synthetic") else { throw AlignmentError.incompatibleArtifacts }
         try self.init(pairID: c.decode(String.self, forKey: .pairID), bookSHA256: c.decode(String.self, forKey: .bookSHA256),
                       audioSHA256: c.decode(String.self, forKey: .audioSHA256), sourceIndexSignature: c.decode(String.self, forKey: .sourceIndexSignature), audioDuration: c.decode(Double.self, forKey: .audioDuration),
                       split: c.decode(EvaluationSplit.self, forKey: .split), method: method,
-                      anchors: c.decode([EvaluationAnchor].self, forKey: .anchors), gaps: c.decode([AudioTimeRange].self, forKey: .gaps))
+                      anchors: c.decode([EvaluationAnchor].self, forKey: .anchors), gaps: c.decode([AudioTimeRange].self, forKey: .gaps), sourceIndexVersion: version)
     }
 }

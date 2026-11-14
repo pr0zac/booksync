@@ -26,7 +26,7 @@ struct AlignmentLabTests {
             let audio = try AVAudioFile(forReading:root.appending(path:"audio.m4b"))
             let duration = Double(audio.length) / audio.processingFormat.sampleRate
             let text = "amber birds cross quiet fields beneath pale morning skies while sleepy farmers open wooden gates"
-            let source: [String:Any] = ["schema":1,"sourceIndexVersion":1,"sourceIndexSignature":"synthetic-index-v1","bookSHA256":bookHash,
+            let source: [String:Any] = ["schema":2,"sourceIndexVersion":2,"sourceIndexSignature":"html-index-2|synthetic","bookSHA256":bookHash,
                 "sentences":[["id":"author-sentence","href":"one.xhtml","words":text.split(separator:" ").map(String.init)]]]
             try JSONSerialization.data(withJSONObject:source).write(to:root.appending(path:"source.json"))
             let plan = "\(duration)|300|5|raw-v1", provider = "synthetic-provider-v1"
@@ -45,7 +45,7 @@ struct AlignmentLabTests {
             let labels = Data("""
             { "schema": 2, "annotationProtocol": "synthetic", "pairID": "synthetic-io",
               "bookSHA256": "\(bookHash)", "audioSHA256": "\(audioHash)",
-              "sourceIndexVersion": 1, "sourceIndexSignature": "synthetic-index-v1",
+              "sourceIndexVersion": 2, "sourceIndexSignature": "html-index-2|synthetic",
               "audioDuration": \(duration), "split": "development", "method": "synthetic",
               "anchors": [{"id":"a", "role":"mainNarration", "stratum":"beginning",
                 "sampleTime":0.7, "sentenceID":"author-sentence", "sentenceStart":0.5}], "gaps": [] }
@@ -105,5 +105,16 @@ struct AlignmentLabTests {
         try Data(old.utf8).write(to:f.root.appending(path:"labels.json"))
         await #expect(throws:AlignmentError.incompatibleArtifacts) { try await AlignmentLab.run(f.job) }
         #expect(!FileManager.default.fileExists(atPath:f.root.appending(path:"result").path))
+    }
+    @Test("A current preparation job rejects a legacy source index")
+    func oldSourceIndex() async throws {
+        let f = try await fixture()
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        // Stable sentence IDs do not authorize reuse of a v1 source artifact.
+        var source = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: f.root.appending(path: "source.json"))) as? [String: Any])
+        source["schema"] = 1; source["sourceIndexVersion"] = 1
+        try JSONSerialization.data(withJSONObject: source).write(to: f.root.appending(path: "source.json"))
+        await #expect(throws: AlignmentError.incompatibleArtifacts) { try await AlignmentLab.run(f.job) }
+        #expect(!FileManager.default.fileExists(atPath: f.root.appending(path: "result").path))
     }
 }

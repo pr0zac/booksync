@@ -4,7 +4,7 @@
   "pairID": "synthetic-contract-example",
   "bookSHA256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "audioSHA256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "sourceIndexVersion": 1,
+  "sourceIndexVersion": 2,
   "sourceIndexSignature": "synthetic-index-v1",
   "audioDuration": 30,
   "split": "heldOut",

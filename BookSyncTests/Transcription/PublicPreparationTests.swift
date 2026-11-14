@@ -47,7 +47,7 @@ struct PublicPreparationTests {
         let value = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let bookURL = URL.cachesDirectory.appending(path: "AlignmentAlice.epub")
         #expect(value["bookSHA256"] as? String == (try FileFingerprint.sha256(bookURL)))
-        #expect(value["sourceIndexVersion"] as? Int == 1)
+        #expect(value["sourceIndexVersion"] as? Int == 2)
         let records = try #require(value["sentences"] as? [[String: Any]])
         let actual = try await PublicationSession.open(file: bookURL)
         #expect(records.count == actual.sentences.count)

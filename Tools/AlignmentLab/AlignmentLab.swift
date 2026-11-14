@@ -1,6 +1,7 @@
 import AVFoundation
 import BookSyncAlignment
 import BookSyncCore
+import BookSyncPublication
 import Darwin
 import Foundation
 
@@ -81,7 +82,7 @@ struct AlignmentLab {
         let output = path(job.output)
         guard !FileManager.default.fileExists(atPath:output.path) else { throw AlignmentError.invalidInput }
         let source = try read(Source.self,path(job.sourceIndex))
-        guard source.schema == 1, source.sourceIndexVersion == 1 else { throw AlignmentError.incompatibleArtifacts }
+        guard SourceIndexSnapshot.isCurrent(schema: source.schema, version: source.sourceIndexVersion, signature: source.sourceIndexSignature) else { throw AlignmentError.incompatibleArtifacts }
         let root = path(job.checkpoints)
         let manifest = try read(Manifest.self,root.appending(path:"manifest.json"),maximumBytes:64*1024)
         let plan = manifest.plan.components(separatedBy:"|")

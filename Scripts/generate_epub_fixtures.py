@@ -17,7 +17,8 @@ def generate(version: int) -> None:
 <p id="crlf">First.\r\nSecond.</p>
 <p id="encoded-crlf">Encoded first.&#13;&#10;Encoded second.</p>
 <p id="spaces">Quietly,\n   the <strong>silver</strong> bird&#160;returned.</p>
-{filler}<p id="again-a">The lantern glowed.</p><p id="again-b">The lantern glowed.</p>'''
+{filler}<p id="again-a">The lantern glowed.</p><p id="again-b">The lantern glowed.</p>
+<p id="dropcap"><span>\n<img id="letter" alt="W" src="letter.svg" style="width:2em;height:2em;vertical-align:baseline"/></span><!-- original comment -->HEN the blue lantern glowed. A café 🌙 gleamed.</p>'''
     two = '''<h1>Last Chapter</h1><p id="destination">After many pages, the silver bird returned.</p>
 <p id="decomposed">Café\n   returned.</p><p>Only the ebook contains this sentence.</p>'''
 
@@ -34,9 +35,10 @@ def generate(version: int) -> None:
     files = {
         'mimetype': 'application/epub+zip',
         'META-INF/container.xml': '''<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>''',
-        'EPUB/package.opf': f'''<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="{version}.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:booksync:fixture:{version}</dc:identifier><dc:title>{title}</dc:title><dc:language>en</dc:language>{modified}</metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="two.xhtml" media-type="application/xhtml+xml"/>{nav_item}</manifest><spine{spine_attributes}><itemref idref="one"/><itemref idref="two"/></spine></package>''',
+        'EPUB/package.opf': f'''<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="{version}.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:booksync:fixture:{version}</dc:identifier><dc:title>{title}</dc:title><dc:language>en</dc:language>{modified}</metadata><manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="two.xhtml" media-type="application/xhtml+xml"/><item id="letter" href="letter.svg" media-type="image/svg+xml"/>{nav_item}</manifest><spine{spine_attributes}><itemref idref="one"/><itemref idref="two"/></spine></package>''',
         'EPUB/one.xhtml': xhtml(one),
         'EPUB/two.xhtml': xhtml(two),
+        'EPUB/letter.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80"><text x="1" y="65" font-family="serif" font-size="72">W</text></svg>',
     }
     if version == 3:
         files['EPUB/nav.xhtml'] = xhtml('<nav epub:type="toc"><ol><li><a href="one.xhtml">First Chapter</a></li><li><a href="two.xhtml">Last Chapter</a></li></ol></nav>')

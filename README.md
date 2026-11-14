@@ -223,14 +223,19 @@ file. For example, inside the retained public-sample directory:
 {
   "epub": "alice.epub",
   "audio": "alice.mp3",
-  "sourceIndex": "alice.index.json",
+  "sourceIndex": "alice.index-v2.json",
   "checkpoints": "alice.transcript",
   "output": "alice-evaluation-new",
   "labels": "alice-development-v2-labels.json"
 }
 ```
 
-`sourceIndex` is the native phone export; `checkpoints` contains the manifest and
+`sourceIndex` is the current schema2/sourceIndexVersion2 native export;
+source-v1 jobs are rejected. Stable sentence IDs do not permit reusing an old map.
+Original source-v1 labels need an explicitly proven source-v2 view, with the same
+source signature as the index. Historical reports should use their retained
+frozen executable, source index and original labels together.
+`checkpoints` contains the manifest and
 checksummed complete raw windows. The tool verifies actual source fingerprints,
 duration and versions, refuses an existing output directory, reopens the map,
 and stages map/report/exact label snapshots together. Omit `labels` for an
@@ -277,3 +282,28 @@ app. Preserve notices and review them when updating resolved dependencies.
 Keep private books under the ignored `PrivateMedia/` directory or outside this
 checkout. Build outputs, local reports, signing files, and user-specific Xcode
 state are ignored. Add redistributable fixtures deliberately and record provenance.
+
+### Source index compatibility tooling
+
+The offline source tool uses the app's canonical HTML policy and exact native
+identity recipe. It exports actual image/text ranges, original identity anchors
+and word sources. The Python wrapper reads bounded original EPUB ZIP entries,
+requires a complete ordered v1/v2 bijection and writes separate label/history
+views changing only source-version/signature headers. Original files stay intact.
+Pride currently fails this bijection because seven restored MR. abbreviations
+merge old sentence entries; no Pride view is published. See
+[the T02A report](docs/decisions/drop-cap-indexing.md) for evidence and T02B's
+required follow-up before full three-pair evaluation.
+
+```sh
+swift build --jobs 2 --product BookSyncSourceIndexLab
+python3 Scripts/prepare_source_index_views.py --help
+python3 -m unittest discover -s Scripts/tests -p test_source_index_views.py
+```
+
+Use the same workspace cache flags shown above if SwiftPM cannot access its
+default caches. Pass a new `--output` directory, the original `--epub` and
+`--old-index`, the built `--native-tool`, and repeated `--labels` inputs. Keep
+all media, resource jobs, indexes and derived views in ignored local storage.
+The manifest binds original inputs, new index, native proof, executable and
+wrapper hashes. This is source compatibility evidence, not alignment accuracy.

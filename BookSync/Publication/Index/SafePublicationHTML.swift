@@ -27,6 +27,7 @@ public enum SafePublicationHTML {
                 }
             }
         }
+        try DropCapImagePolicy.prepare(document)
         // Readium's assets and each publication use different hosts on its
         // app-owned virtual scheme. Permit that scheme without permitting HTTP.
         let policy = "default-src 'none'; img-src 'self' readium: data:; style-src 'self' readium: 'unsafe-inline'; font-src 'self' readium: data:; script-src 'none'; connect-src 'none'; media-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"

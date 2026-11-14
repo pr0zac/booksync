@@ -2,6 +2,7 @@
 import AVFoundation
 import BookSyncAlignment
 import BookSyncCore
+import BookSyncPublication
 import Foundation
 
 struct AlignmentBenchmarkReport: Codable, Sendable {
@@ -71,7 +72,7 @@ enum AlignmentBenchmark {
                 try Task.checkCancellation()
                 guard let size = try sourceURL.resourceValues(forKeys:[.fileSizeKey]).fileSize, size <= 64*1024*1024 else { throw AlignmentError.resourceLimit }
                 let source = try JSONDecoder().decode(AlignmentBenchmarkSource.self,from:Data(contentsOf:sourceURL))
-                guard source.schema == 1, source.sourceIndexVersion == 1 else { throw AlignmentError.incompatibleArtifacts }
+                guard SourceIndexSnapshot.isCurrent(schema: source.schema, version: source.sourceIndexVersion, signature: source.sourceIndexSignature) else { throw AlignmentError.incompatibleArtifacts }
                 let bookURL = URL.cachesDirectory.appending(path:bookName), audioURL = URL.cachesDirectory.appending(path:sample.filename)
                 let bookHash = try FileFingerprint.sha256(bookURL), audioHash = try FileFingerprint.sha256(audioURL)
                 guard bookHash == source.bookSHA256 else { throw AlignmentError.incompatibleArtifacts }

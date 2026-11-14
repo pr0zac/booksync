@@ -7,6 +7,7 @@ let package = Package(
     platforms: [.iOS("26.0"), .macOS(.v15)],
     products: [
         .executable(name: "BookSyncAlignmentLab", targets: ["BookSyncAlignmentLab"]),
+        .executable(name: "BookSyncSourceIndexLab", targets: ["BookSyncSourceIndexLab"]),
         .library(name: "BookSyncAlignment", targets: ["BookSyncAlignment"]),
         .library(name: "BookSyncCore", targets: ["BookSyncCore"]),
         .library(name: "BookSyncPublication", targets: ["BookSyncPublication"]),
@@ -17,6 +18,7 @@ let package = Package(
     ],
     targets: [
         .executableTarget(name: "BookSyncAlignmentLab", dependencies: ["BookSyncAlignment", "BookSyncCore"], path: "Tools/AlignmentLab"),
+        .executableTarget(name: "BookSyncSourceIndexLab", dependencies: ["BookSyncPublication", "BookSyncCore"], path: "Tools/SourceIndexLab"),
         .testTarget(name: "BookSyncAlignmentLabTests", dependencies: ["BookSyncAlignmentLab", "BookSyncAlignment", "BookSyncCore"], path: "Tools/AlignmentLabTests"),
         .target(name: "BookSyncAlignment", dependencies: ["BookSyncCore", "BookSyncPublication"], path: "BookSync/Alignment"),
         .testTarget(name: "BookSyncAlignmentTests", dependencies: ["BookSyncAlignment", "BookSyncCore", "BookSyncPublication"], path: "BookSyncTests/Alignment", resources: [.copy("Fixtures")]),

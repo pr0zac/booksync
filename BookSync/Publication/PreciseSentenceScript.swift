@@ -8,12 +8,14 @@ enum PreciseSentenceScript {
         let href: String
         let originalText: String
         let source: DOMTextSpan
+        let imageLetters: [ImageLetterContribution]
+        let imageLetterAttribute = DropCapImagePolicy.attribute
         let excludedTags: [String] = PublicationTextPolicy.excludedTags
         let excludedEPUBTypes: [String] = PublicationTextPolicy.excludedEPUBTypes
     }
 
     static func make(sentence: IndexedSentence, scroll: Bool) throws -> String {
-        let value = Payload(href: sentence.href, originalText: sentence.originalText, source: sentence.source)
+        let value = Payload(href: sentence.href, originalText: sentence.originalText, source: sentence.source, imageLetters: sentence.imageLetters)
         let payload = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
         return #"""
         (() => {
@@ -23,29 +25,65 @@ enum PreciseSentenceScript {
             if (!decodeURIComponent(location.pathname).endsWith(path)) return fail('resource');
             if (!globalThis.CSS?.highlights || typeof Highlight !== 'function') return fail('highlight-support');
             function point(value) {
-                const node = document.querySelector(value.cssSelector)?.childNodes[value.textNodeIndex];
-                if (!node || node.nodeType !== Node.TEXT_NODE || value.utf16Offset > node.length) return null;
-                return node;
+                if (!Number.isInteger(value.textNodeIndex) || value.textNodeIndex < 0 ||
+                    !Number.isInteger(value.utf16Offset) || value.utf16Offset < 0) return null;
+                const parent = document.querySelector(value.cssSelector), node = parent?.childNodes[value.textNodeIndex];
+                if (!node) return null;
+                const kind = value.kind || 'text';
+                if (kind === 'text') {
+                    if (node.nodeType !== Node.TEXT_NODE || value.utf16Offset > node.length) return null;
+                    return {node, offset: value.utf16Offset};
+                }
+                if (!['beforeNode', 'afterNode'].includes(kind) || value.utf16Offset !== 0 ||
+                    node.nodeType !== Node.ELEMENT_NODE || node.localName !== 'img') return null;
+                return {node: parent, offset: value.textNodeIndex + (kind === 'afterNode' ? 1 : 0), image: node};
             }
             const start = point(p.source.start), end = point(p.source.end);
             if (!start || !end) return fail('node');
             const range = document.createRange();
-            range.setStart(start, p.source.start.utf16Offset);
-            range.setEnd(end, p.source.end.utf16Offset);
+            range.setStart(start.node, start.offset);
+            range.setEnd(end.node, end.offset);
+            const seenImages = new Set();
+            for (const letter of p.imageLetters) {
+                const a = point(letter.source.start), b = point(letter.source.end);
+                if (letter.source.start.kind !== 'beforeNode' || letter.source.end.kind !== 'afterNode' ||
+                    !a?.image || a.image !== b?.image || a.node !== b.node || b.offset !== a.offset + 1 ||
+                    !/^[A-Za-z]$/u.test(letter.character) || a.image.getAttribute('alt') !== letter.character ||
+                    a.image.getAttribute(p.imageLetterAttribute) !== letter.character || seenImages.has(a.image) ||
+                    range.comparePoint(a.node, a.offset) !== 0 || range.comparePoint(b.node, b.offset) !== 0) return fail('image-source');
+                seenImages.add(a.image);
+                if (!a.image.complete || a.image.naturalWidth <= 0 || a.image.naturalHeight <= 0) return fail('image-unavailable');
+                const rect = a.image.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return fail('image-visibility');
+                for (let n = a.image; n; n = n.parentElement) {
+                    const style = getComputedStyle(n);
+                    if (n.hasAttribute('hidden') || n.getAttribute('aria-hidden')?.toLowerCase() === 'true' ||
+                        style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) <= 0 ||
+                        style.contentVisibility === 'hidden') return fail('image-visibility');
+                }
+            }
+            let semantic = '', projectedLetters = [];
             function semanticText(node) {
-                if (node.nodeType === Node.TEXT_NODE) return node.data;
+                if (node.nodeType === Node.TEXT_NODE) { semantic += node.data; return; }
                 if (node.nodeType === Node.ELEMENT_NODE) {
                     const tag = node.localName?.toLowerCase();
                     const types = (node.getAttribute('epub:type') || '').split(/\s+/u);
                     if (p.excludedTags.includes(tag) || node.hasAttribute('hidden') ||
                         node.getAttribute('aria-hidden')?.toLowerCase() === 'true' ||
-                        types.some(t => p.excludedEPUBTypes.includes(t))) return '';
-                    if (tag === 'br') return '\n';
+                        types.some(t => p.excludedEPUBTypes.includes(t))) return;
+                    if (tag === 'br') { semantic += '\n'; return; }
+                    if (tag === 'img' && node.hasAttribute(p.imageLetterAttribute)) {
+                        const character = node.getAttribute(p.imageLetterAttribute);
+                        projectedLetters.push({character, utf16Offset: semantic.length}); semantic += character; return;
+                    }
                 }
-                return [...node.childNodes].map(semanticText).join('');
+                for (const child of node.childNodes) semanticText(child);
             }
             const normalized = text => text.replace(/\s+/gu, ' ').trim();
-            if (normalized(semanticText(range.cloneContents())) !== normalized(p.originalText)) return fail('text');
+            semanticText(range.cloneContents());
+            if (projectedLetters.length !== p.imageLetters.length || projectedLetters.some((v,i) =>
+                v.character !== p.imageLetters[i].character || v.utf16Offset !== p.imageLetters[i].utf16Offset)) return fail('image-source');
+            if (normalized(semantic) !== normalized(p.originalText)) return fail('text');
             let style = document.getElementById('booksync-highlight-style');
             if (!style) {
                 style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');

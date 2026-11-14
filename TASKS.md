@@ -1,7 +1,8 @@
 # BookSync implementation task list
 
 Status: T00–T04, T04A and T04B deliverables complete; feasibility has no-go results.
-T02A then T04C are the next feasibility tasks, 2026-11-13. See Git history for separate
+T02A extraction/versioning is complete; T02B source lineage precedes T04C,
+2026-11-13. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -311,29 +312,71 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: reproducible route decision; T05 stays blocked without a feasible
     route, regardless of probe scores or synthetic test success.
 
-- [ ] **T02A — Preserve inline image drop caps in indexed prose**
+- [x] **T02A — Preserve inline image drop caps in indexed prose**
   - Depends on: T02 and T04B's measured source discrepancy. Covers: R03, R05.
   - Evidence: Pride reserve002 begins with image `alt="W"` followed by `HEN`;
     the native index loses the initial letter, causing an avoidable source-first
     mismatch. Ordinary illustration alt text must not be injected into prose.
-  - [ ] Reproduce with a generated EPUB regression; define a conservative semantic
+  - [x] Reproduce with a generated EPUB regression; define a conservative semantic
     drop-cap rule, retain actual canonical DOM/source provenance, and preserve
     rendering/navigation/highlight behavior. Reject unsupported/ambiguous cases
     rather than inventing source characters or text-node offsets.
-  - [ ] Version the index/normalization change and invalidate incompatible maps.
+  - [x] Version the index/normalization change and invalidate incompatible maps.
     Keep owner label bytes unchanged. If sentence IDs/signatures change, derive
     a separately recorded evaluation view only through proven source-locator
     identity; preserve all times, roles, counts and historical split exclusions.
     Fail non-bijective/ambiguous migrations explicitly.
-  - [ ] Verify extraction/mapping and generated-publication rendering/restoration;
+  - [x] Verify extraction/mapping and generated-publication rendering/restoration;
     distinguish simulator/device results, rebuild public indexes, independently
     review the exact change and make this task's own detailed commit.
+  - Implemented: single-letter qualification, actual node boundaries, unchanged
+    image/Text layout, source schema2 and byte-exact v1 identity anchors. Native
+    proof checks contribution origin, full lexical coverage and source order.
+    Current jobs reject v1 source artifacts; old label decoding requires an
+    explicit historical context. Original files/exports stay unchanged.
+  - Strict compatibility: Alice/Oz complete bijections and separate development/
+    held/history views pass. Pride native origin proof passes but its7 MR. merges
+    fail the full-index bijection (6695→6688); no Pride view/success manifest is
+    published. This is an explicit failed migration, deferred to T02B.
+  - Verification:143 Mac tests;7 Python compatibility tests;101 simulator
+    executions passed (57 methods,10 planned skips,0 failures); unsigned generic
+    iPhone Release build passed. No new phone run/accuracy claim. Independent
+    29-file exact review approved after complexity, lexical-proof and executable
+    provenance findings were fixed and re-reviewed. A deliberate unsafe-tool
+    mutation fails both new regressions; exact source restoration passes7 tests.
+    Final completion-document review is recorded with the task commit. Evidence:
+    [drop-cap-indexing.md](docs/decisions/drop-cap-indexing.md).
   - Acceptance: correct semantic first word with reversible source mapping;
     no stale-map reuse or hidden annotation edits. Phone route proof remains
     required before unlocking T05.
 
+- [ ] **T02B — Prove source lineage across unannotated sentence merges**
+  - Depends on: T02A. Covers: R03, R05; source-only evaluation compatibility.
+  - Measured blocker: Pride v2 restores56 image-letter sentences. Seven MR.
+    abbreviations merge14 old sentence entries into7 new entries (6695→6688).
+    Every development/held-out/history referenced sentence ID remains present,
+    but the complete T02A bijection fails. No Pride view is published.
+  - [ ] Freeze/review an explicit source-lineage protocol; preserve the failed
+    strict-bijection run and every original label/index byte. Do not force IDs,
+    change segmentation to fit old labels, or relax alignment accuracy targets.
+  - [ ] Reconstruct the complete v1 text-node partition from actual canonical
+    resources and verify all old IDs/text/words before deriving lineage. Account
+    for every old/new sentence and prove ordered source-range union/containment
+    for changed unannotated partitions; reject ambiguous or unexplained changes.
+  - [ ] Require each referenced development/main/negative/history sentence to
+    retain its exact original source anchor and ID; fail any affected annotated
+    partition, split-exclusion collision or distinct-sentence-count change.
+    Keep every role, time, count and exclusion unchanged in separate
+    source-v2 views. Use the actual app semantic index for evaluation.
+  - [ ] Rebuild/freeze the proof and all views with bound original/new hashes;
+    test changed/ambiguous/annotated merges and immutable originals. Obtain
+    independent exact review and this task's separate detailed commit.
+  - Acceptance: explicit complete source lineage and unchanged annotated anchors;
+    no silent non-bijective migration. This proposed engineering protocol is not
+    an owner decision or new alignment/physical-device proof.
+
 - [ ] **T04C — Evaluate contextual sentence association and intervals**
-  - Depends on: T04B no-go and T02A. Covers: R05, R07 and unchanged SPEC §7.
+  - Depends on: T04B no-go, T02A and T02B. Covers: R05, R07 and unchanged SPEC §7.
   - Proposed direction: distinguish contextual sentence assignment from exact
     word correspondence and timing. Three internal misses contain unmatched ASR
     substitutions/tokenization differences, not empty pauses. Explicitly qualify

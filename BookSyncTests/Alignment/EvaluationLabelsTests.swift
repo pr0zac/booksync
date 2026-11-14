@@ -4,6 +4,25 @@ import Testing
 @testable import BookSyncAlignment
 
 struct EvaluationLabelsTests {
+    @Test("Source-v1 labels require an explicit historical decoding context")
+    func legacySourceContext() throws {
+        #if SWIFT_PACKAGE
+        let url = try #require(Bundle.module.url(forResource: "synthetic-labels", withExtension: "json", subdirectory: "Fixtures"))
+        #else
+        let url = try #require(Bundle(for: AlignmentFixtureBundle.self).url(forResource: "synthetic-labels", withExtension: "json"))
+        #endif
+        var value = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        value["sourceIndexVersion"] = 1
+        let data = try JSONSerialization.data(withJSONObject: value)
+        #expect(throws: AlignmentError.incompatibleArtifacts) { try JSONDecoder().decode(EvaluationLabelSet.self, from: data) }
+        let historical = JSONDecoder()
+        historical.userInfo[CodingUserInfoKey(rawValue: "booksync.allowLegacySourceIndex")!] = true
+        #expect(try historical.decode(EvaluationLabelSet.self, from: data).sourceIndexVersion == 1)
+        value["schema"] = 1
+        #expect(throws: AlignmentError.incompatibleArtifacts) {
+            try historical.decode(EvaluationLabelSet.self, from: JSONSerialization.data(withJSONObject: value))
+        }
+    }
     private func anchor(_ i: Int, role: AnchorRole = .mainNarration) throws -> EvaluationAnchor {
         let time = Double(i + 1) * 1000 / 61
         let stratum: AnchorStratum = time < 150 ? .beginning : time > 850 ? .end : (350...650).contains(time) ? .middle : .chapterBoundary

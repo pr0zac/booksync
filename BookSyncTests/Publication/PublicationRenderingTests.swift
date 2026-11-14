@@ -14,6 +14,63 @@ private final class FixtureBundleToken: NSObject {}
 @Suite(.serialized)
 @MainActor
 struct PublicationRenderingTests {
+    @Test("An image drop cap resolves through actual DOM boundaries and restores after reflow", arguments: [2, 3])
+    func imageDropCapRoundtrip(version: Int) async throws {
+        let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping\(version)", withExtension: "epub"))
+        let document = try await PublicationSession.open(file: url)
+        let sentence = try #require(document.sentences.first { $0.originalText == "WHEN the blue lantern glowed." })
+        #expect(sentence.source.start.kind == .beforeNode)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let old = scene.windows.first(where: \.isKeyWindow), window = UIWindow(windowScene: scene)
+        let navigator = try document.makeNavigator()
+        window.rootViewController = navigator; window.makeKeyAndVisible()
+        defer { window.isHidden = true; old?.makeKeyAndVisible() }
+        try await document.go(to: sentence.id, in: navigator, origin: .restoration)
+        let actualRange = """
+        (() => { const r = [...CSS.highlights.get('booksync-current')][0];
+          return r.startContainer.nodeType === Node.ELEMENT_NODE &&
+            r.startContainer.childNodes[r.startOffset].id === 'letter' &&
+            r.cloneContents().querySelector('img')?.getAttribute('alt') === 'W' &&
+            r.toString() === 'HEN the blue lantern glowed.'; })()
+        """
+        #expect(try await javascript(actualRange, in: navigator) as? Bool == true)
+        #expect(try await javascript("document.getElementById('letter').naturalWidth > 0", in: navigator) as? Bool == true)
+        // Attribute-only qualification must not alter layout or original Text nodes.
+        #expect(try await javascript("""
+        (() => { const i = document.getElementById('letter'), p = document.getElementById('dropcap');
+          const rect = () => { const r = i.getBoundingClientRect(); return [r.x,r.y,r.width,r.height].join(','); };
+          const before = rect(), text = p.textContent, marker = i.getAttribute('data-booksync-image-letter');
+          i.removeAttribute('data-booksync-image-letter'); const same = before === rect() && text === p.textContent;
+          i.setAttribute('data-booksync-image-letter', marker); return same; })()
+        """, in: navigator) as? Bool == true)
+        let script = try PreciseSentenceScript.make(sentence: sentence, scroll: false)
+        _ = try await javascript("document.getElementById('letter').style.opacity = '0'", in: navigator)
+        let hidden = try #require(try await javascript(script, in: navigator) as? [String: Any])
+        #expect(hidden["ok"] as? Bool == false)
+        #expect(hidden["reason"] as? String == "image-visibility")
+        _ = try await javascript("document.getElementById('letter').style.opacity = ''", in: navigator)
+        _ = try await javascript("document.getElementById('letter').alt = 'X'", in: navigator)
+        let changed = try #require(try await javascript(script, in: navigator) as? [String: Any])
+        #expect(changed["reason"] as? String == "image-source")
+        _ = try await javascript("document.getElementById('letter').alt = 'W'", in: navigator)
+        let before = try #require(try await javascript("parseFloat(getComputedStyle(document.body).fontSize)", in: navigator) as? Double)
+        navigator.submitPreferences(EPUBPreferences(fontSize: 1.5))
+        try await waitUntil("parseFloat(getComputedStyle(document.body).fontSize) > \(before)", in: navigator)
+        try await document.go(to: sentence.id, in: navigator, origin: .layout)
+        #expect(try await javascript(actualRange, in: navigator) as? Bool == true)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+        try await waitUntil("innerWidth > innerHeight", in: navigator)
+        try await document.go(to: sentence.id, in: navigator, origin: .layout)
+        #expect(try await javascript(actualRange, in: navigator) as? Bool == true)
+        let reopened = try await PublicationSession.open(file: url)
+        #expect(reopened.sentences.map(\.id) == document.sentences.map(\.id))
+        let restored = try reopened.makeNavigator(); window.rootViewController = restored
+        try await reopened.go(to: sentence.id, in: restored, origin: .restoration)
+        #expect(try await javascript(actualRange, in: restored) as? Bool == true)
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+        try await waitUntil("innerHeight > innerWidth", in: restored)
+    }
+
     @Test("A human-checked public audio anchor restores its mapped EPUB sentence through reflow and reopening",
           .enabled(if:DeviceExperiments.publicSamplesRequested),
           arguments:[TranscriptionBenchmarkSample.publicAlice,.publicOz,.publicPride])

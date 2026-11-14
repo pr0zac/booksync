@@ -135,7 +135,17 @@ Requirement IDs are referenced by the backlog and acceptance checks.
 - Preserve semantic letters supplied by inline image drop caps, with reversible
   source provenance and consistent rendering. Do not append ordinary illustration
   alt text to reading-order prose. Version extraction changes and invalidate
-  incompatible derived indexes/maps.
+  incompatible derived indexes/maps. T02A uses actual before/after-image node
+  boundaries and a conservative single-letter alternative at the first prose
+  word; general CSS visibility is verified when WebKit resolves it. Index schema2
+  retains the exact v1 text-anchor ID when sentence boundaries are unchanged.
+  Original annotations remain immutable; a source-version view requires an
+  explicit source correspondence proof. Pride's abbreviation-induced sentence
+  merges currently fail the strict T02A bijection and receive no migrated view.
+  A separate T02B source-lineage assessment must account for every old/new
+  partition and retain every annotated sentence's original source range before
+  the v2 three-pair evaluation can continue. See
+  [drop-cap indexing](docs/decisions/drop-cap-indexing.md).
 - A settled user page change while in read mode makes the first fully visible
   sentence the reading anchor. Opening a book, repagination, restoring a location,
   or programmatic movement must not create new reading progress by itself.
