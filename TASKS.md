@@ -1,11 +1,11 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
-T04F records a further measured no-go. T04G is the
-next proposed independent local-provider assessment. See Git history for separate
-detailed task commits.
+T04F and T04G record further measured no-go results. T04H scopes a public-only
+off-phone phonetic timing assessment. See Git history for separate detailed task
+commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -572,41 +572,91 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: a measured local route or reproducible no-go, with original labels
     and prior failures preserved; no phone claims from target-centered Mac excerpts.
 
-- [ ] **T04G — Evaluate an upgraded independent local timing provider**
+- [x] **T04G — Evaluate an upgraded independent local timing provider**
   - Depends on: T04F's development no-go and preserved T04/alternative-provider
     evidence. Covers: R04, R05, R07 and SPEC §7.
-  - Proposed provider: WhisperKit compressed large-v3 Turbo with native word timestamps,
+  - Evaluated provider: WhisperKit compressed large-v3 Turbo with native word timestamps,
     as scoped in [T04F's next proposal](docs/reports/t04f-localized-acoustic-onsets.md#concrete-next-local-proposal).
     This is a different model/tokenizer/timing provider, not an unchanged rerun
-    of failed `small.en` or CTC. No model asset or new app dependency is accepted yet.
-  - [ ] Verify installed pinned SDK/model/English word-timestamp compatibility,
+    of failed `small.en` or CTC. No model route or new app dependency is accepted.
+    [Prospective contract](docs/decisions/upgraded-local-provider.md),
+    [plan](docs/plans/2026-11-14-upgraded-local-provider.md).
+  - Evidence: [completed report](docs/reports/t04g-upgraded-local-provider.md).
+    Exact reviewed clean-text freeze `1651e031…` binds50 files/212 external inputs;
+    all36 offline Mac recognizer/native processes completed. Preparation `89204212…`
+    binds469 outputs/263 inputs; prediction and8-file evaluator were independently
+    reviewed before scoring. Two complete score runs are byte-identical. Strict
+    A9/11,O6/6,P10/11 (25/28;2 wrong,1 unmatched);1× joint A8/11,O6/6,P9/11.
+    At0.75× joint is8/11,5/6,9/11; every pair/rate is in the report. All8 quiet
+    checks unmatched;0 unavailable cases. **No-go; T05 remains blocked.**
+    No new held/full-book/phone branch after failed development. The report scopes
+    the next public Mac phonetic experiment; no deployment/private transfer selected.
+    Generated checks:59 Python tests normal/-O,15 projection assertions/rejection
+    groups and12 native source/map assertions in optimized/debug builds,18 separate
+    scorer checks normal/-O. Independent recomputation without scorer imports
+    matched all36 cases/aggregates;752 consumed input hashes/4 result hashes and
+    all199 original C/D/E/F archive files match. Independent exact staged-change/
+    commit-message and fix follow-up review passed with no unresolved material
+    findings. Scope includes code/tests/configuration and these documents.
+    No root app code/dependency changed.
+  - [x] Verify installed pinned SDK/model/English word-timestamp compatibility,
     exact revisions/files/bytes/licenses, bounded inputs and offline loading.
     Define/review one deterministic prospective configuration and native source-
     association policy; freeze/review executable/model/config/input closure before
     the first audio inference. No EPUB/gold-text timing prompt or
     original-unit ownership migration by equal words.
-  - [ ] Prepare every original development prediction/failure, retain and
+  - [x] Prepare every original development prediction/failure, retain and
     independently review all outputs before scoring. Compare all36
     unchanged cases with native source-v2/label validation, strict and joint onset
     metrics at every rate, expected seeks, quiet checks and previous controls.
     No implicit fallback, favorable time choice, hidden failure or threshold sweep.
-  - [ ] If promising, define/review full-context/window/admission/overlap handling,
+  - [x] If promising, define/review full-context/window/admission/overlap handling,
     prepare all full-book maps before reused held scoring, and test source-first,
     literal coverage, unmatched/negative/adversarial behavior with original labels.
     Otherwise record reproducible no-go and a separately scoped off-device option.
-  - [ ] If promising, integrate versioned native artifacts and pass the actual
+    Development failed; full-book/held branch was not triggered.
+  - [x] If promising, integrate versioned native artifacts and pass the actual
     phone source/offline/long/resume/resource/locator/visible-latency gate before
     accepting a route. Model documentation and Mac scores are not phone evidence.
-  - [ ] Obtain independent exact/fix follow-up review, update SPEC/TASKS/evidence
+    Conditional phone branch not triggered; no phone compatibility/latency claim.
+  - [x] Obtain independent exact/fix follow-up review, update SPEC/TASKS/evidence
     and make this task's separate detailed commit. No service/private upload is
     authorized; scope any off-device transfer/privacy/retention/cost choice first.
   - Acceptance: accepted complete local route or reproducible measured no-go with
     a concrete next decision; no partial prototype unlocks T05.
 
+- [ ] **T04H — Assess isolated off-phone phonetic timing**
+  - Depends on: T04G's no-go and preserved native C source qualification/E event.
+    Covers: R04, R05, R07 and SPEC §7; public feasibility assessment only.
+  - Deliverable: one pinned English phonetic alignment experiment on this Mac,
+    starting with MFA compatibility/asset/license verification, or a reproducible
+    unsupported-runtime/no-go result and concrete next decision. See
+    [G's scoped proposal](docs/reports/t04g-upgraded-local-provider.md#concrete-next-decision).
+  - [ ] Define/review contract and plan; verify isolated repository-owned runtime,
+    exact model/dictionary/tool assets and licenses. No machine-wide changes,
+    backend, service account, private upload or deployment selection.
+  - [ ] Prospectively freeze native C source-qualified input units, actual ASR
+    transcript/context, connected admissions, pronunciation/OOV/phone projection,
+    source/time confidence, unknown/foreign exclusions, bounded processing and
+    failure/resume identity. Acoustic evidence cannot add source words or proof.
+  - [ ] Implement meaningful generated guards/tests and independent exact/fix
+    review, then prepare/freeze/review all36 public predictions before unchanged
+    native source-v2/E scoring. Retain every original failure and negative;
+    no old timestamp fallback, expected-text prompt, crop/path tuning or label edit.
+  - [ ] If insufficient, record reproducible no-go. If promising, scope/review
+    full-context and equivalent phone/locator/visible-latency verification, then
+    make Mac-companion/cloud data flow, payload, encryption, retention/deletion,
+    network/storage and costs concrete before any private-transfer decision.
+  - [ ] Update SPEC/TASKS/report, complete checks and independent exact review,
+    and make this task's separate detailed commit. Public Mac timing alone does
+    not accept a product route or unlock T05.
+  - Acceptance: reproducible provider assessment and next decision, or accepted
+    complete route only after explicitly scoped deployment and equivalent gates.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04G with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04H with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

@@ -233,8 +233,13 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   9/11 Alice,5/6 Oz and8/11 Pride; joint source/onset at1× is7/11,3/6 and8/11.
   All36 cases completed, with all8 quiet checkpoints unmatched. These reused
   target-centered Mac excerpts do not establish held/full-book/phone behavior.
-  A higher-capacity independent local provider is the next proposed assessment;
-  no app/phone route is accepted. See the
+  T04G's upgraded compressed large-v3 Turbo/fresh-source experiment also fails:
+  strict development is9/11 Alice,6/6 Oz and10/11 Pride; joint at1× is8/11,
+  6/6 and9/11. All36 outcomes are available and all8 quiet checks unmatched;
+  Alice has two premature next-sentence lookups. No complete route passes all rates. No app/phone route is accepted. The next scoped option
+  is a public-only off-phone Mac phonetic timing experiment, with deployment/
+  private-transfer decisions separate. See the
+  [upgraded-provider report](docs/reports/t04g-upgraded-local-provider.md),
   [localized-onset report](docs/reports/t04f-localized-acoustic-onsets.md) and
   [transition latency](docs/decisions/highlight-transition-latency.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
