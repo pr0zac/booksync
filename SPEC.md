@@ -252,7 +252,17 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   are available. Strict development is10/11 Alice,5/6 Oz and5/11 Pride; joint
   source/onset at1x is6/11,5/6 and4/11, and no pair meets95% joint coverage at
   any supported rate. Four opaque targets and every original denominator remain.
-  No route is accepted; a source/support-fate audit precedes another timing change.
+  T04J's unchanged36-case support audit reproduces every closure/work result.
+  All28 main anchors have qualified planned first-source representation and
+  possible80% literal coverage, but inherited unqualified observation23 material
+  blocks Pride003 until7204.78, beyond every supported-rate deadline (latest
+  7201.114). This is an impossibility for the fixed source/admission recipe,
+  independent of physical retiming, not evidence that all local engines fail.
+  Other missing support traces to OOV/opaque projection or material/coverage
+  cascades; causes of late physical estimates remain unresolved. A bounded
+  source-replacement proof preflight precedes another candidate; raw owner or
+  source mapping alone cannot qualify old material. No replacement rule or route
+  is accepted. See the [support audit](docs/reports/t04j-support-fates.md).
   The source/onset/seek targets and all annotations stay
   unchanged; deployment/private-transfer decisions remain separate. See the
   [source/phonetic result](docs/reports/t04i-source-uncertainty.md),

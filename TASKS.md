@@ -1,12 +1,13 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
 source-policy no-go before acoustic execution. T04I resolves that prerequisite and
-records a reproduced phonetic no-go. T04J audits missing/late support before another
-alignment change. See Git history for separate detailed task commits.
+records a reproduced phonetic no-go. T04J completes the support audit and proves
+a fixed-recipe source-policy blocker. T04K certificate preflight is next, before
+another alignment change. See Git history for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -719,9 +720,25 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Update SPEC/TASKS/report; obtain independent exact/fix review and make its
     separate detailed commit only when the bounded assessment is complete.
 
-- [ ] **T04J — Audit missing and late support before another timing change**
+- [x] **T04J — Audit missing and late support before another timing change**
   - Depends on: T04I's reproduced no-go. Covers: R04, R05, R07; existing public
     artifacts only. No new inference or phone preparation is needed for this audit.
+  - Completed 2026-11-14: exact reviewed AuditFreeze3 `008adca5…` (32 files/
+    30123 bindings),32 generated guards in four modes, two fresh36-case pure
+    closure/work replays and full cached recomputation. All36 row/trace bytes
+    and summary match (`e0e1f103…`); old source/model/results remain unchanged.
+    Independent stdlib recomputation verifies all36 fields,115 removal rounds/
+    33221 events,30156 run-input bindings and complete reproduction closure.
+    Review/fix follow-ups resolved output-finalization, mixed-format sorting and
+    report byte-maximum findings; earlier attempts remain preserved.
+  - Result: all28 main anchors have planned qualified first/literal representation,
+    but Pride003's inherited unqualified old-observation union blocks every
+    permitted source-only component beyond every supported-rate deadline.
+    Other missing/late paths and unchanged quiet/unavailable/seek denominators
+    are in the [report](docs/reports/t04j-support-fates.md). This fixed-recipe
+    impossibility is not acoustic failure or authority to replace old material.
+    No candidate/route accepted; T05 blocked. Next: bounded T04K certificate
+    preflight. Exact final staged-change review is recorded in this task's commit.
   - Deliverable: an independently reviewed all36-case fate table separating
     original native source qualification/first-word occurrence, crop/admission,
     raw physical support, opaque/context veto, removal/connected-component closure,
@@ -739,10 +756,36 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     review, source/model/result identity unchanged, spec/task/report updated and
     a separate detailed commit. T05 remains blocked without an accepted route.
 
+- [ ] **T04K — Preflight source-verified replacement of overlapping observations**
+  - Depends on: T04J's fixed-recipe impossibility. Covers: R05, R07; existing
+    public artifacts first. No provider-only repeat, new inference or phone work
+    follows automatically.
+  - Deliverable: a general prospective protocol and complete inventory/certificate
+    preflight for replacing stale overlapping material using qualified whole
+    source units. Preserve original raw/owned/proof distinctions; shared raw owner,
+    mapping or favorable coarse overlap alone is insufficient. Account for every
+    replaced unit, canonical closure, contextual occurrence, admission/boundary
+    lineage and uncovered residuals; unknown material remains explicit.
+  - Separate source-only proof from physical evidence and annotation values. If
+    metadata cannot certify replacement, report the missing evidence/no-go rather
+    than suppressing a veto or promoting unqualified source. Do not change labels,
+    source thresholds, admission cuts or models to rescue a known anchor.
+  - Freeze/review exact producer/input/config and meaningful generated guards
+    before any complete preflight. Retain all36 original cases/deadlines and
+    negative/source-bound controls. Reproduce, independently recompute, review
+    fixes and record the result before selecting a changed candidate.
+  - OOV/opaque support and late-estimate causes remain separate unresolved work;
+    no book-specific lexicon patches, candidate scoring, held labels or service/
+    private-transfer choice are included. A candidate needs its own prospective
+    inference/prediction/scoring/reproduction gates.
+  - Acceptance: complete preserved lineage, supported certificate or explicit
+    impossibility/missing-evidence result, reviewed next step, SPEC/TASKS/report
+    updates and separate detailed commit. T05 remains blocked without a route.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04J with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04K with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
