@@ -219,6 +219,13 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   edge rule in one reviewed pipeline; an independent local English provider
   remains the fallback before a separately scoped service proposal. See
   [contextual association](docs/decisions/contextual-sentence-association.md).
+- T04D's fixed source/acoustic composition reaches58/62 Alice and60/62 Oz/Pride;
+  Alice still fails the unchanged strict fixed-moment95% gate. All eight remaining
+  failures are leading timing edges, with first expected support74–351ms after
+  manually marked sentence onset. No app/phone route is accepted. The owner is
+  being asked to clarify acceptable highlight-transition latency; no tolerance
+  or changed criterion is assumed, and the original scores/annotations remain
+  immutable. See [staged composition](docs/decisions/staged-boundary-composition.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
   held-out passages. Preserve timing resolution limitations in the report.

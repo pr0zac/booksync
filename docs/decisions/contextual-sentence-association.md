@@ -314,7 +314,11 @@ actual phone offline, long-input, cancellation/resume, source locations and
 resources. A promising Mac score does not itself select the app route.
 
 If this fixed composition also fails, compare one pinned independent local
-English transcription configuration. The open-source WhisperKit
+English transcription configuration. T04A already assessed WhisperKit `small.en`
+(23/28 development) and the pinned CTC route (6/28), both no-go; a new comparison
+must identify a materially different configuration or timing authority rather
+than repeat those unchanged candidates. See the
+[earlier assessment](local-timing-alternative.md). The open-source WhisperKit
 [source/configuration](https://github.com/argmaxinc/argmax-oss-swift/blob/main/Sources/WhisperKit/Core/Configurations.swift)
 exposes word timestamps; its official
 [SDK package](https://github.com/argmaxinc/argmax-oss-swift/blob/main/Package.swift)

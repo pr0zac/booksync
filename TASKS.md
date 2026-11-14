@@ -1,8 +1,8 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C, T02A and T02B deliverables complete.
-Feasibility still has no accepted route. T04D is the next bounded staged-composition
-comparison,2026-11-14. See Git history for separate
+Status: T00–T04, T04A/T04B/T04C/T04D, T02A and T02B deliverables complete.
+Feasibility still has no accepted route. T04E needs the owner's explicit
+transition-latency choice,2026-11-14. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -442,38 +442,75 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     this task's separate detailed commit. T05 remains blocked without a route
     satisfying every unchanged feasibility criterion.
 
-- [ ] **T04D — Evaluate one staged ownership/acoustic-boundary composition**
+- [x] **T04D — Evaluate one staged ownership/acoustic-boundary composition**
   - Depends on: T04B and T04C no-go results, T02A/T02B. Covers: R05, R07; SPEC §7.
+  - Protocol: [staged-boundary-composition.md](docs/decisions/staged-boundary-composition.md).
+    Execution: [plan](docs/plans/2026-11-14-staged-boundary-composition.md).
+  - Evidence: all205 source observations exactly reproduce C maps/owned units;
+    33 native and28 Python checks pass (normal/optimized). Development28/28 main,
+    0 wrong,0/8 quiet. Reviewed frozen held results58/62 Alice,60/62 Oz/Pride;
+    starts58/59,60/60,60/60 within2s. **Strict no-go:** Alice remains below95%.
+    Quiet counts remain timed3/7/7,continuity2/1/0,acoustic0; all books/negatives
+    available. Independent verification reproduces all7868 proposals and scores.
+    Exact22-artifact/1009-input freeze and631 consumed bindings/stamps pass.
+    No new product dependency, app integration or physical-phone result is claimed.
+  - Independent source/protocol/development, exact freeze, full result/provenance
+    and exact five-document staged reviews pass. Final33 native and28 Python
+    checks (normal/optimized), frozen hashes, links and diff checks pass. Final
+    completion/review wording receives follow-up review before the task commit.
+    Completion records a strict no-go experiment, not an accepted route.
   - Direction: one fixed pipeline using T04C's qualified source ownership and
     T04B's unchanged acoustic edge rule. No per-case best-of selection or new
     timing/model threshold. This proposal is not an accepted app route.
-  - [ ] Freeze/review the complete source-v2 witness and composition contract.
+  - [x] Freeze/review the complete source-v2 witness and composition contract.
     Leading/final edges need actual complete literal source positions or an
     entire admitted definite canonical group at the actual first/final source
     positions; spelling variants/unproven joins cannot establish an edge.
-  - [ ] Preserve source-v2 control timing/lookup priority and literal coverage.
+  - [x] Preserve source-v2 control timing/lookup priority and literal coverage.
     Keep typed contextual/continuity/acoustic evidence separate, with actual
     observation-local features/admission and all original lexical/untimed/raw-gap
     and competing-proposal vetoes. No global ratios or source-offset migration
     by word value, no label edits or seek retiming.
-  - [ ] Run all36 unchanged development cases plus generated partial-canonical,
+  - [x] Run all36 unchanged development cases plus generated partial-canonical,
     repeated-source, foreign/unknown/late-veto, source-order and boundary tests.
     Freeze/review one executable/configuration/input closure before the complete
     reused three-book held/reserve comparison; retain every failure/denominator.
-  - [ ] If promising, integrate separately versioned native contracts and verify
+  - [x] If promising, integrate separately versioned native contracts and verify
     actual phone offline/long-input/cancellation/resume/source/resource behavior.
-    Otherwise document no-go and compare an independent local English provider,
-    or prepare a concrete service proposal before any authorized content upload.
-  - [ ] Update SPEC/TASKS/report, obtain independent exact review and make this
+    Otherwise document no-go with a concrete next requirement/local-provider/
+    service proposal before any authorized content upload. Retain prior failed
+    provider results rather than treating them as untested alternatives.
+  - [x] Update SPEC/TASKS/report, obtain independent exact review and make this
     task's separate detailed commit. T05 remains blocked until the unchanged
     three-pair/physical-device feasibility gate passes.
   - Acceptance: evidence-based route decision; no claim that Mac/API support
     proves phone feasibility. No new backend/service/content upload is authorized.
 
+- [ ] **T04E — Clarify transition latency and assess the next route**
+  - Depends on: T04D's measured strict no-go and the owner's explicit choice.
+    Covers: R05, R07 and SPEC §7; no acceptance change is assumed.
+  - Blocker/input: acceptable highlight-transition delay was asked asynchronously
+    (0.5s,0.25s or current strict fixed-moment target). Existing results and all
+    labels remain unchanged; elapsed time is not approval of a new budget.
+  - [ ] Record the owner-confirmed choice in SPEC/TASKS. If a latency budget is
+    chosen, define/review how transition latency and stable source coverage are
+    measured separately without timestamp padding, relabeling, hidden misses or
+    relaxing wrong-book/chapter rejection. Preserve every old strict result.
+  - [ ] Implement/freeze one resulting presentation/evaluation or genuinely new
+    temporal-provider contract and compare all original development/held cases
+    with prior use disclosed. Do not repeat unchanged failed small.en/CTC routes.
+  - [ ] If promising, validate native versioned artifacts and the actual phone
+    source/offline/long-input/cancellation/resume/resource/locator behavior before
+    accepting a route. Otherwise record no-go and an explicit next proposal.
+  - [ ] Obtain independent exact review, update evidence/status and create this
+    task's separate detailed commit. No service/content upload is authorized.
+  - Acceptance: an explicit requirement choice and evidence-based route decision;
+    Mac scores alone do not unlock T05 or establish phone feasibility.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04D with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04E with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
