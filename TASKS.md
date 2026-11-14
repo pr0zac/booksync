@@ -1,9 +1,10 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
-T04F proposes localized acoustic-onset estimation. See Git history for separate
+T04F records a further measured no-go. T04G is the
+next proposed independent local-provider assessment. See Git history for separate
 detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -523,37 +524,89 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   - Acceptance: an explicit requirement choice and evidence-based route decision;
     Mac scores alone do not unlock T05 or establish phone feasibility.
 
-- [ ] **T04F — Evaluate localized source-owned acoustic-onset estimation**
+- [x] **T04F — Evaluate localized source-owned acoustic-onset estimation**
   - Depends on: T04E's measured delay-budget no-go and retained T04A/C/D evidence.
     Covers: R05, R07 and SPEC §7.
   - Proposed direction: [next local proposal](docs/decisions/highlight-transition-latency.md#concrete-next-local-proposal).
     This is a new temporal policy, not acceptance of the failed 6/28 CTC route.
     No new dependency, model or content upload is selected.
-  - [ ] Prospectively define/review deterministic ASR-derived source-owned islands,
+    [Prospective contract](docs/decisions/localized-acoustic-onsets.md),
+    [plan](docs/plans/2026-11-14-localized-acoustic-onsets.md).
+  - Progress: pure bounded posterior core passes 200 exhaustive tiny-path oracle
+    cases plus 12 focused groups in optimized/unoptimized Swift 6.4.2 Mac builds.
+    Independent core review found a cancellation-scan issue; the new late-NaN
+    regression fails before the fix and passes afterward, with follow-up approval.
+    Complete prospective island/alphabet/clock/greedy/continuity contract reviewed;
+    native schema2 source export preserves all205 observations' C/D identities.
+    Adapter, removal closure and generated native end-to-end map checks pass;
+    130 preparation and11 separate scorer tests pass normal/optimized. Exact
+    preparation and scorer/output reviews passed before their use. All36 cases/
+    218 islands/726 output bindings are complete and available; two score runs
+    are byte-identical. Strict results9/11,5/6,8/11; joint1×7/11,3/6,8/11;
+    at0.75×4/11,3/6,5/11. All8 quiet checks unmatched, no wrong sentences,
+    all joint-success seeks within2s. **No-go at every required rate/pair.**
+    Independent recomputation of every case/metric and all2000 evaluation bindings
+    passes; annotations/C/D/E controls remain unchanged. Exact five-document
+    staged review and follow-up of baseline-number/status corrections pass.
+    Completion records reproducible no-go in this task's separate commit.
+    No new held/full-book/phone claim.
+    [Evidence](docs/reports/t04f-localized-acoustic-onsets.md).
+  - [x] Prospectively define/review deterministic ASR-derived source-owned islands,
     text/whole-unit/canonical handling, unsupported-symbol exclusions, source-frame
     clocks, repeated-word ambiguity, acoustic confidence/blank treatment, bounded
     work and cancellation. Retain independent source-first/coverage evidence.
-  - [ ] Add meaningful generated posterior/onset/infeasibility/resource tests
+  - [x] Add meaningful generated posterior/onset/infeasibility/resource tests
     with a small independent exhaustive oracle. Implement bounded uncertainty
     estimation without treating a conditional forced-text path as voice proof.
-  - [ ] Verify every original model/asset/clip/origin/emission/completion binding;
+  - [x] Verify every original model/asset/clip/origin/emission/completion binding;
     compare all 36 unchanged development cases with all failures/negatives. Do not
     use expected label text, guess unsupported words or select favorable onsets.
-  - [ ] If development supports it, freeze/review one complete full-book policy,
+  - [x] If development supports it, freeze/review one complete full-book policy,
     then evaluate the reused three-pair labels at the fixed rates with all source,
     seek, negative, adversarial and prior-result comparisons. Otherwise record no-go.
-  - [ ] If promising, integrate native versioned artifacts and verify actual phone
+  - [x] If promising, integrate native versioned artifacts and verify actual phone
     source/offline/long/resume/resource/locator/visible-latency behavior; otherwise
     provide a concrete next route decision without an unauthorized upload.
-  - [ ] Obtain independent exact review, update evidence/status and make this
+  - [x] Obtain independent exact review, update evidence/status and make this
     task's separate detailed commit. T05 requires an accepted complete route.
   - Acceptance: a measured local route or reproducible no-go, with original labels
     and prior failures preserved; no phone claims from target-centered Mac excerpts.
 
+- [ ] **T04G — Evaluate an upgraded independent local timing provider**
+  - Depends on: T04F's development no-go and preserved T04/alternative-provider
+    evidence. Covers: R04, R05, R07 and SPEC §7.
+  - Proposed provider: WhisperKit compressed large-v3 Turbo with native word timestamps,
+    as scoped in [T04F's next proposal](docs/reports/t04f-localized-acoustic-onsets.md#concrete-next-local-proposal).
+    This is a different model/tokenizer/timing provider, not an unchanged rerun
+    of failed `small.en` or CTC. No model asset or new app dependency is accepted yet.
+  - [ ] Verify installed pinned SDK/model/English word-timestamp compatibility,
+    exact revisions/files/bytes/licenses, bounded inputs and offline loading.
+    Define/review one deterministic prospective configuration and native source-
+    association policy; freeze/review executable/model/config/input closure before
+    the first audio inference. No EPUB/gold-text timing prompt or
+    original-unit ownership migration by equal words.
+  - [ ] Prepare every original development prediction/failure, retain and
+    independently review all outputs before scoring. Compare all36
+    unchanged cases with native source-v2/label validation, strict and joint onset
+    metrics at every rate, expected seeks, quiet checks and previous controls.
+    No implicit fallback, favorable time choice, hidden failure or threshold sweep.
+  - [ ] If promising, define/review full-context/window/admission/overlap handling,
+    prepare all full-book maps before reused held scoring, and test source-first,
+    literal coverage, unmatched/negative/adversarial behavior with original labels.
+    Otherwise record reproducible no-go and a separately scoped off-device option.
+  - [ ] If promising, integrate versioned native artifacts and pass the actual
+    phone source/offline/long/resume/resource/locator/visible-latency gate before
+    accepting a route. Model documentation and Mac scores are not phone evidence.
+  - [ ] Obtain independent exact/fix follow-up review, update SPEC/TASKS/evidence
+    and make this task's separate detailed commit. No service/private upload is
+    authorized; scope any off-device transfer/privacy/retention/cost choice first.
+  - Acceptance: accepted complete local route or reproducible measured no-go with
+    a concrete next decision; no partial prototype unlocks T05.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04F with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04G with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

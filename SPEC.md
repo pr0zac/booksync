@@ -229,7 +229,13 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   1×, and 50/62, 58/62 and 61/62 at 0.75×. The current map remains a no-go:
   later exact checkpoints had hidden additional over-budget onsets. Original
   strict scores/annotations remain immutable. A new localized acoustic-onset
-  policy is proposed in T04F; no app/phone route is accepted. See
+  policy evaluated in T04F also fails: strict development correspondence is
+  9/11 Alice,5/6 Oz and8/11 Pride; joint source/onset at1× is7/11,3/6 and8/11.
+  All36 cases completed, with all8 quiet checkpoints unmatched. These reused
+  target-centered Mac excerpts do not establish held/full-book/phone behavior.
+  A higher-capacity independent local provider is the next proposed assessment;
+  no app/phone route is accepted. See the
+  [localized-onset report](docs/reports/t04f-localized-acoustic-onsets.md) and
   [transition latency](docs/decisions/highlight-transition-latency.md).
 - Confidence is evidence of correspondence, not a raw transcription probability.
   Calibrate thresholds on labeled development samples and evaluate separate
