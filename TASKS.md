@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
@@ -8,8 +8,8 @@ source-policy no-go before acoustic execution. T04I resolves that prerequisite a
 records a reproduced phonetic no-go. T04J completes the support audit and proves
 a fixed-recipe source-policy blocker. T04K completes correspondence preflight;
 T04L reproduces a complete-transcript/lexical prerequisite stop before model work.
-Next: T04M general pronunciation capacity, then T04N operational proof/audio
-assessment. See Git history for separate detailed task commits.
+T04M completes and reproduces the bounded public-source pronunciation lexicon.
+Next: T04N operational source/physical proof and acoustic assessment. See Git history for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -850,7 +850,23 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     SPEC/TASKS/report updates and a separate detailed commit. No private upload or
     service/companion deployment follows automatically; T05 remains blocked.
 
-- [ ] **T04M — Resolve complete-pronunciation capacity and prepare the English lexicon**
+- [x] **T04M — Resolve complete-pronunciation capacity and prepare the English lexicon**
+  - Evidence: reviewed4096/global100000 policy clears the complete105-source
+    lexical scope:6303 words/97347 incidences, all5 opaque identities retained.
+    Two fresh G2P jobs and two explicit checkpoint replays produce all238 word
+    outcomes and an exact82016-record lexicon:75422 original records unchanged,
+    5880 numeric and714 generated records,0 unresolved. Independent reconstruction
+    verifies every word/variant/prior/record, all240 semantic artifacts,4 complete
+    markers,32863 inputs, runtime/raw links, graph/tables and resource diagnostics.
+    Capacity25/model40 generated methods pass host/pinned normal/optimized modes.
+    Mac worker36.28–36.87s/maximum sampled992.16MiB,300s/2GiB limits; this excludes
+    parent/launcher verification time. Backend-planned pronunciation counts are
+    not native acoustic lexicon compilation. No audio/acoustic, production Swift,
+    new phone result, spoken-pronunciation-quality or accepted product route.
+    Independent exact code/fix and full-result reviews pass; final patch/message
+    review is recorded in the report. [Policy](docs/decisions/pronunciation-capacity-v2.md),
+    [plan](docs/plans/2026-11-14-pronunciation-capacity.md),
+    [report](docs/reports/t04m-pronunciation-capacity.md).
   - Depends on: T04L's reproduced lexical stop. Covers: R04, R05, R07.
   - Define and independently review a general bounded pronunciation-capacity or
     graph-representation policy before another complete lexical plan. Preserve L's
@@ -862,7 +878,8 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     recovery with generated guards. Capacity arithmetic alone is not resource proof.
   - If the complete lexical preflight clears, freeze/review exact G2P producer,
     source vocabulary, assets/licenses, runtime/raw links, priors, limits and IO
-    recovery before any pronunciation model loads. Use no database/global config.
+    recovery before any pronunciation model loads. Use no database or user-wide
+    configuration; scratch config must be owned, precreated and byte-checked.
   - Produce every vocabulary outcome, reproduce exact pronunciation/lexicon bytes
     and independently verify complete provenance, old-entry identity, unsupported
     cases and resource results. A known unresolved word stops the route explicitly.

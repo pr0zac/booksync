@@ -278,7 +278,16 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   256-alternative cap; no word is silently omitted. This is a preparation-capacity
   no-go, with no new model/audio run or accepted route. A general resource-bounded
   capacity/representation revision precedes G2P; operational source/physical proof
-  constructors remain a separate prerequisite. See the
+  constructors remain a separate prerequisite. T04M's reviewed experimental
+  4096-per-number policy retains the global100000-record limit and clears the
+  complete lexical preflight: all6303 words/97347 incidences,5880 numeric
+  alternatives and82016 worst-case records. The reviewed pinned G2P worker
+  produces all238 pending word outcomes and a complete82016-record lexicon; two
+  fresh Mac runs and two exact checkpoint replays match all240 semantic artifacts.
+  Independent complete-result review passes. This establishes bounded
+  pronunciation preparation only, not spoken-pronunciation quality, acoustic accuracy, on-device
+  cost or operational source proof. See the
+  [pronunciation report](docs/reports/t04m-pronunciation-capacity.md) and the
   [joint source/physical assessment](docs/reports/t04l-joint-source-physical.md).
   No operational certificate/map/route is accepted. See the
   [source preflight](docs/reports/t04k-source-replacement.md) and
