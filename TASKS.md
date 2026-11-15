@@ -1,13 +1,13 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
 source-policy no-go before acoustic execution. T04I resolves that prerequisite and
 records a reproduced phonetic no-go. T04J completes the support audit and proves
-a fixed-recipe source-policy blocker. T04K certificate preflight is next, before
-another alignment change. See Git history for separate detailed task commits.
+a fixed-recipe source-policy blocker. T04K completes correspondence preflight;
+T04L joint source/physical assessment is next, before another alignment change. See Git history for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -756,7 +756,24 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     review, source/model/result identity unchanged, spec/task/report updated and
     a separate detailed commit. T05 remains blocked without an accepted route.
 
-- [ ] **T04K — Preflight source-verified replacement of overlapping observations**
+- [x] **T04K — Preflight source-verified replacement of overlapping observations**
+  - Completed 2026-11-14: [contract](docs/decisions/source-replacement-preflight.md),
+    [plan](docs/plans/2026-11-14-source-replacement.md), exact reviewed final
+    PreflightFreeze3 `4d90a9b9…` (28 files/30332 bindings),27 generated guards
+    in four modes, two complete three-book/36-control runs and cached recomputation.
+    All44 result artifacts reproduce without normalization; inventory freeze
+    `64582e28…`, summary `1fe95647…`. Independent stdlib source/context/event/
+    provenance review verifies all196694 units,30361 run-input bindings and
+    complete output closure. Schema/completeness fixes were independently reviewed;
+    earlier unapproved/partial attempts remain preserved.
+  - Result:5470 one-to-one literal counterparts,4476 source-corroborated candidates
+    (715/956/2805),994 incomplete evidence,0 ambiguous. All708 original material
+    events retained across1038 case-material occurrences. Pride003's20 source
+    pairs corroborate, but first fixed physical support starts110ms before native
+    admission. No operational certificate, retirement, changed map or route accepted;
+    T05 blocked. [Report/proof boundaries](docs/reports/t04k-source-replacement.md).
+    Next: joint source/physical protocol T04L. Exact final review is recorded in
+    this task's separate detailed commit.
   - Depends on: T04J's fixed-recipe impossibility. Covers: R05, R07; existing
     public artifacts first. No provider-only repeat, new inference or phone work
     follows automatically.
@@ -782,10 +799,40 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     impossibility/missing-evidence result, reviewed next step, SPEC/TASKS/report
     updates and separate detailed commit. T05 remains blocked without a route.
 
+- [ ] **T04L — Assess a complete joint source and physical replacement recipe**
+  - Depends on: T04K's correspondence inventory and remaining physical/admission
+    gap. Covers: R05, R07. Reuse completed transcripts; public-only Mac assessment
+    precedes any app/phone/private-transfer route decision.
+  - Deliverable: a prospectively reviewed derived relation with separate qualified
+    native source origin, whole physical support origin and every old unit claimed
+    as replaced. Preserve native records/classes. Source-correspondence candidates
+    alone are insufficient; require same-occurrence/context evidence and explicit
+    uncovered residuals, canonical closure, source order and frame uniqueness.
+  - Define two-sided source/physical boundary evidence instead of clipping/padding
+    timestamps or choosing an annotation-based cut. Require bounded terminating
+    closure: removed replacements cannot erase their old vetoes or bootstrap their
+    own source proof. Add meaningful negative/adversarial and recovery guards.
+  - Before new inference, resolve known OOV/opaque input blockers using a general
+    English pronunciation protocol; pin/verify any asset, license, runtime and
+    complete vocabulary closure. No book-specific patch list or expected EPUB
+    word insertion. Keep late-estimate causes explicit.
+  - Freeze/review complete code, assets, config and all original36 input/preflight
+    controls before any conversion/model/native jobs. Use a general context/crop
+    rule fixed prospectively, not favorable checkpoint windows or parameter sweeps.
+    If prerequisite proof cannot be established, report missing evidence/no-go.
+  - Only if justified, prepare all36 outcomes before unchanged prediction/scoring/
+    reproduction gates, retaining source/onset/seek/quiet/unavailable denominators
+    at every supported rate. A promising result still needs held/full-context,
+    equivalent app/phone/locator/visible-latency checks and an explicit route choice.
+  - Acceptance: reviewed complete protocol or precise stopped/measured no-go,
+    preserved lineage/negative controls, reproducible independent verification,
+    SPEC/TASKS/report updates and a separate detailed commit. No private upload or
+    service/companion deployment follows automatically; T05 remains blocked.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04K with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04L with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

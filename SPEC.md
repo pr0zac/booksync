@@ -262,7 +262,16 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   cascades; causes of late physical estimates remain unresolved. A bounded
   source-replacement proof preflight precedes another candidate; raw owner or
   source mapping alone cannot qualify old material. No replacement rule or route
-  is accepted. See the [support audit](docs/reports/t04j-support-fates.md).
+  is accepted. T04K's reproduced source inventory covers196694 original units,
+  finding4476 source-corroborated literal correspondence candidates while
+  preserving all native classifications/barriers. All20 old Pride003 blocker
+  units have counterparts, yet the first fixed physical proposal begins110ms
+  before its native admission. Correspondence alone is insufficient; a complete
+  source/physical boundary and replacement relation, plus the separate known
+  pronunciation/input blockers, must be assessed prospectively before another
+  candidate. No operational certificate/map/route is accepted. See the
+  [source preflight](docs/reports/t04k-source-replacement.md) and
+  [support audit](docs/reports/t04j-support-fates.md).
   The source/onset/seek targets and all annotations stay
   unchanged; deployment/private-transfer decisions remain separate. See the
   [source/phonetic result](docs/reports/t04i-source-uncertainty.md),
