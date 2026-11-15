@@ -1,13 +1,15 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
 source-policy no-go before acoustic execution. T04I resolves that prerequisite and
 records a reproduced phonetic no-go. T04J completes the support audit and proves
 a fixed-recipe source-policy blocker. T04K completes correspondence preflight;
-T04L joint source/physical assessment is next, before another alignment change. See Git history for separate detailed task commits.
+T04L reproduces a complete-transcript/lexical prerequisite stop before model work.
+Next: T04M general pronunciation capacity, then T04N operational proof/audio
+assessment. See Git history for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -799,7 +801,26 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     impossibility/missing-evidence result, reviewed next step, SPEC/TASKS/report
     updates and separate detailed commit. T05 remains blocked without a route.
 
-- [ ] **T04L — Assess a complete joint source and physical replacement recipe**
+- [x] **T04L — Assess a complete joint source and physical replacement recipe**
+  - Outcome: complete source export and lexical preflight
+    reproduce, but the frozen256-alternative pronunciation cap blocks4 numeric
+    words/10 incidences (795/795/1590/2383 complete alternatives). Zero G2P/acoustic
+    model or audio jobs run. This is a precise preparation-policy no-go, not a
+    local-engine or phone result. Existing labels/denominators remain unchanged.
+    Complete ASR projection/export has16 generated Swift tests debug/release;
+    SwiftPM171 reported tests, iPhone Release compile and simulator132 leaf executions pass.
+    All105 source observations reproduce211 content artifacts;97347 words include
+    5 opaque words. Pinned6-file public G2P intake/cache completes. Operational
+    source/physical constructors remain unimplemented. Next: T04M capacity policy,
+    then T04N operational assessment. [Report](docs/reports/t04l-joint-source-physical.md),
+    [contract](docs/decisions/joint-source-physical.md),
+    [plan](docs/plans/2026-11-14-joint-source-physical.md).
+  - Independent read-only result review rehashes the complete source/asset/lexical
+    closures and independently rebuilds all6303 outcomes/97347 incidences and all44
+    number branches. No material result finding; the frozen capacity stop meets
+    this task's explicit no-go acceptance. Exact13-file code/test/config/docs and
+    commit-message review records no unresolved material findings; its final
+    evidence-entry follow-up precedes this task's separate detailed commit.
   - Depends on: T04K's correspondence inventory and remaining physical/admission
     gap. Covers: R05, R07. Reuse completed transcripts; public-only Mac assessment
     precedes any app/phone/private-transfer route decision.
@@ -829,10 +850,51 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     SPEC/TASKS/report updates and a separate detailed commit. No private upload or
     service/companion deployment follows automatically; T05 remains blocked.
 
+- [ ] **T04M — Resolve complete-pronunciation capacity and prepare the English lexicon**
+  - Depends on: T04L's reproduced lexical stop. Covers: R04, R05, R07.
+  - Define and independently review a general bounded pronunciation-capacity or
+    graph-representation policy before another complete lexical plan. Preserve L's
+    frozen result. No numeric/book-specific whitelist, subset truncation, expected
+    EPUB insertion or annotation-driven choice of pronunciations.
+  - Preserve every existing dictionary probability/phone entry and all complete
+    ASR/opaque incidences. Check global/per-word graph or record budgets, phone
+    inventory, strict grapheme preservation, unsupported forms and cancellation/
+    recovery with generated guards. Capacity arithmetic alone is not resource proof.
+  - If the complete lexical preflight clears, freeze/review exact G2P producer,
+    source vocabulary, assets/licenses, runtime/raw links, priors, limits and IO
+    recovery before any pronunciation model loads. Use no database/global config.
+  - Produce every vocabulary outcome, reproduce exact pronunciation/lexicon bytes
+    and independently verify complete provenance, old-entry identity, unsupported
+    cases and resource results. A known unresolved word stops the route explicitly.
+  - Acceptance: complete reviewed pronunciation closure or precise bounded stop,
+    report/SPEC/TASKS evidence and separate detailed reviewed commit. No acoustic
+    audio job, private upload or product-route acceptance follows automatically.
+
+- [ ] **T04N — Construct and assess the joint source/physical replacement proof**
+  - Depends on: T04M's complete pronunciation closure and retained T04L design.
+  - Finish exact source/path/context/occurrence/boundary constructors and retirement
+    ledger before operational implementation. Abstract type/acyclicity checks do
+    not validate native facts. Preserve old unqualified records, whole units,
+    original adjacency, opaque barriers, canonical closure and own carriers.
+  - Prove intrinsic-only dependencies, independent boundary witnesses, occurrence-
+    class frame uniqueness, complete per-old-unit/residual accounting and monotonic
+    removal/restoration using meaningful adversarial generated tests. Evidence-only
+    anchors cannot grant map/seek/coverage credit or depend on output admission.
+  - Freeze/review complete original-window scope, bounded conversion/decoder APIs,
+    full-context model/backend config, all inputs and fresh/cache/cancel/resource
+    orchestration before any fixture audio/model job. Keep all36 original controls.
+  - Prepare complete outcomes before unchanged prediction/onset/seek/quiet scoring
+    at all supported rates; reproduce and independently recompute all closures.
+    Record a precise prerequisite stop if the recipe cannot be justified.
+  - Acceptance: complete measured result or precise reviewed no-go, preserved
+    lineage/denominators, documentation and separate detailed reviewed commit.
+    A promising Mac result still needs held/full-context/physical-device/resource/
+    visible-latency evidence and an explicit route choice. T05 stays blocked.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04L with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04N with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

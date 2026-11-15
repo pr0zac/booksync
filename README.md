@@ -62,6 +62,10 @@ The current setup evidence and remaining blockers are in
   Readium is iOS-only and belongs to the Xcode project's dependencies instead.
 - `Tools/AlignmentLab`: local checkpoint-to-map/evaluation executable; synthetic
   IO tests cover provenance and immutable publication.
+- `Tools/TranscriptSequenceLab`: bounded read-only export of complete checkpoint
+  text with timed-run identities and opaque untimed context. It verifies captured
+  hashes and expected native token bindings, publishes immutable local JSON and
+  performs no decoding, transcription, model inference or source qualification.
 - `Scripts/alignment-annotations`: ASR-independent public listening workspace.
 
 ## Requirements and initial setup

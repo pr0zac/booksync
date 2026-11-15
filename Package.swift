@@ -7,6 +7,7 @@ let package = Package(
     platforms: [.iOS("26.0"), .macOS(.v15)],
     products: [
         .executable(name: "BookSyncAlignmentLab", targets: ["BookSyncAlignmentLab"]),
+        .executable(name: "BookSyncTranscriptSequenceLab", targets: ["BookSyncTranscriptSequenceLab"]),
         .executable(name: "BookSyncSourceIndexLab", targets: ["BookSyncSourceIndexLab"]),
         .library(name: "BookSyncAlignment", targets: ["BookSyncAlignment"]),
         .library(name: "BookSyncCore", targets: ["BookSyncCore"]),
@@ -18,6 +19,8 @@ let package = Package(
     ],
     targets: [
         .executableTarget(name: "BookSyncAlignmentLab", dependencies: ["BookSyncAlignment", "BookSyncCore"], path: "Tools/AlignmentLab"),
+        .executableTarget(name: "BookSyncTranscriptSequenceLab", dependencies: ["BookSyncAlignment", "BookSyncCore"], path: "Tools/TranscriptSequenceLab"),
+        .testTarget(name: "BookSyncTranscriptSequenceLabTests", dependencies: ["BookSyncTranscriptSequenceLab", "BookSyncAlignment", "BookSyncCore"], path: "Tools/TranscriptSequenceLabTests"),
         .executableTarget(name: "BookSyncSourceIndexLab", dependencies: ["BookSyncPublication", "BookSyncCore"], path: "Tools/SourceIndexLab"),
         .testTarget(name: "BookSyncSourceIndexLabTests", dependencies: ["BookSyncSourceIndexLab", "BookSyncPublication", "BookSyncCore"], path: "Tools/SourceIndexLabTests"),
         .testTarget(name: "BookSyncAlignmentLabTests", dependencies: ["BookSyncAlignmentLab", "BookSyncAlignment", "BookSyncCore"], path: "Tools/AlignmentLabTests"),

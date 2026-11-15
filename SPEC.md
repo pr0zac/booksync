@@ -269,7 +269,18 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   before its native admission. Correspondence alone is insufficient; a complete
   source/physical boundary and replacement relation, plus the separate known
   pronunciation/input blockers, must be assessed prospectively before another
-  candidate. No operational certificate/map/route is accepted. See the
+  candidate. T04L's reproduced complete-transcript export preserves97347 words
+  across105 observations, including5 words without timed origins. This establishes
+  lexical exportability only; opaque context and original qualification/exclusions
+  remain. Pinned public G2P assets are available for a prospectively reviewed
+  pronunciation experiment. The frozen complete lexical preflight stops on4
+  numeric words/10 incidences whose complete pronunciation sets exceed its
+  256-alternative cap; no word is silently omitted. This is a preparation-capacity
+  no-go, with no new model/audio run or accepted route. A general resource-bounded
+  capacity/representation revision precedes G2P; operational source/physical proof
+  constructors remain a separate prerequisite. See the
+  [joint source/physical assessment](docs/reports/t04l-joint-source-physical.md).
+  No operational certificate/map/route is accepted. See the
   [source preflight](docs/reports/t04k-source-replacement.md) and
   [support audit](docs/reports/t04j-support-fates.md).
   The source/onset/seek targets and all annotations stay
