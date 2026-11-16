@@ -28,6 +28,7 @@ format. Equal percentages through the files are not sufficient for alignment.
 | Content | English ebooks with matching, unabridged English audiobooks. |
 | Initial preparation | Prepare the full pair before synchronized use; measure the actual wait before optimizing it. |
 | Inputs | One EPUB plus one MP3 or M4B selected from the phone's file system. |
+| Immediate development priority | One-book experimental reading/listening demonstration using Alice and its completed transcription; approved 2026-11-16. Park the benchmark/controller detour. |
 
 ### Proposed defaults for this initial spec
 
@@ -567,6 +568,32 @@ These are proposed engineering targets, not measured results. The owner has not
 specified a maximum preparation time; measure first and review the result.
 
 ### Alignment proof before full implementation
+
+#### Approved one-book development demonstration
+
+The owner approved a narrow development demonstration on 2026-11-16 to connect
+the existing preparation, EPUB navigation and sentence mapping to actual audio
+playback. It may proceed before the full feasibility gate below. Use Alice's
+complete saved transcription; regenerate its map with the existing Swift pipeline
+and the publication index from the same platform. No retranscription, label edits,
+new alignment algorithm or Python benchmark/controller work is required.
+
+The demonstration must display **Experimental alignment**, retain unmatched
+lookups and real source/audio provenance, and never fill gaps with percentage
+matching. Demonstrate actual playback, sentence highlighting and both-direction
+switching with the authority rules in R06. User reading actions must be explicit;
+programmatic following must not seek audio. A map opening successfully establishes
+compatibility, not correspondence accuracy: the current algorithm has known
+accuracy failures. This prototype does not establish a production-ready route or
+waive the multi-book, accuracy, physical-device or resource targets below.
+
+Keep this implementation small: reuse completed checkpoints, Readium, AVPlayer
+and a pure progress coordinator. Full library/import/persistence polish, remote
+controls and larger-book optimization remain later backlog work. Preserve the
+unfinished feasibility evidence without making its test framework a prerequisite
+for this demonstration.
+
+#### Full feasibility gate (unchanged)
 
 The owner-confirmed 0.5s highlight-transition delay is assessed separately from
 strict fixed-moment accuracy. T04E reports exact mappings, permitted pending

@@ -43,6 +43,13 @@ private struct AlignmentBenchmarkSource: Decodable, Sendable {
     let sentences: [Sentence]
 }
 
+private struct SavedCheckpointManifest: Decodable {
+    let sourceSHA256: String
+    let provider: String
+    let plan: String
+    let experimentNamespace: String
+}
+
 private struct AlignmentBenchmarkWork: Sendable {
     let result: AlignmentPipelineResult
     let map: Data
@@ -57,7 +64,21 @@ enum AlignmentBenchmark {
     static func reportURL(_ sample: TranscriptionBenchmarkSample) -> URL {
         URL.documentsDirectory.appending(path:"AlignmentBenchmark-\(sample.rawValue).json")
     }
-    static func run(_ sample: TranscriptionBenchmarkSample, namespace: String = "persistent") async throws -> AlignmentBenchmarkReport {
+    nonisolated static func savedIdentity(manifest data: Data, root: URL, audioHash: String, audioDuration: Double, namespace: String) throws -> (provider: String, identity: String, duration: Double) {
+        guard data.count <= 64 * 1024,
+              let manifest = try? JSONDecoder().decode(SavedCheckpointManifest.self, from: data) else { throw AlignmentError.incompatibleArtifacts }
+        let plan = manifest.plan.components(separatedBy: "|")
+        guard plan.count == 4, plan[1] == "300", plan[2] == "5", plan[3] == "raw-v1",
+              let duration = Double(plan[0]), duration.isFinite, duration > 0, audioDuration.isFinite,
+              abs(duration - audioDuration) <= 0.001, manifest.sourceSHA256 == audioHash,
+              manifest.experimentNamespace == namespace, !namespace.isEmpty, namespace.utf8.count <= 128,
+              !manifest.provider.isEmpty, manifest.provider.utf8.count <= 512 else { throw AlignmentError.incompatibleArtifacts }
+        let identity = TranscriptCheckpointStore.digest(Data("\(audioHash)|\(manifest.provider)|\(manifest.plan)|\(namespace)".utf8))
+        guard root.isFileURL, root.lastPathComponent == identity else { throw AlignmentError.incompatibleArtifacts }
+        return (manifest.provider, identity, duration)
+    }
+
+    static func run(_ sample: TranscriptionBenchmarkSample, namespace: String = "persistent", savedCheckpointRoot: URL? = nil) async throws -> AlignmentBenchmarkReport {
         try Task.checkCancellation()
         guard [.publicAlice,.publicOz,.publicPride].contains(sample), let bookName = sample.bookFilename,
               !namespace.isEmpty, namespace.utf8.count <= 128 else { throw AlignmentError.invalidInput }
@@ -67,7 +88,7 @@ enum AlignmentBenchmark {
         let work: AlignmentBenchmarkWork
         do {
             let sourceURL = try await AlignmentSourceExporter.export(sample)
-            let provider = AppleTranscriptionProvider().signature
+            let currentProvider = savedCheckpointRoot == nil ? AppleTranscriptionProvider().signature : ""
             let job = Task.detached {
                 try Task.checkCancellation()
                 guard let size = try sourceURL.resourceValues(forKeys:[.fileSizeKey]).fileSize, size <= 64*1024*1024 else { throw AlignmentError.resourceLimit }
@@ -77,9 +98,22 @@ enum AlignmentBenchmark {
                 let bookHash = try FileFingerprint.sha256(bookURL), audioHash = try FileFingerprint.sha256(audioURL)
                 guard bookHash == source.bookSHA256 else { throw AlignmentError.incompatibleArtifacts }
                 let audio = try AVAudioFile(forReading:audioURL)
-                let duration = Double(audio.length) / audio.processingFormat.sampleRate
-                let identity = TranscriptCheckpointStore.digest(Data("\(audioHash)|\(provider)|\(duration)|300|5|raw-v1|\(namespace)".utf8))
-                let root = URL.applicationSupportDirectory.appending(path:"TranscriptionBenchmark/\(identity)")
+                let actualDuration = Double(audio.length) / audio.processingFormat.sampleRate
+                let provider: String, identity: String, duration: Double, root: URL
+                if let savedCheckpointRoot {
+                    root = savedCheckpointRoot
+                    let manifestURL = root.appending(path: "manifest.json")
+                    guard FileManager.default.fileExists(atPath: manifestURL.path) else { throw AlignmentError.incompleteTranscript }
+                    let handle = try FileHandle(forReadingFrom: manifestURL)
+                    defer { try? handle.close() }
+                    let data = try handle.read(upToCount: 64 * 1024 + 1) ?? Data()
+                    let saved = try savedIdentity(manifest: data, root: root, audioHash: audioHash, audioDuration: actualDuration, namespace: namespace)
+                    provider = saved.provider; identity = saved.identity; duration = saved.duration
+                } else {
+                    provider = currentProvider; duration = actualDuration
+                    identity = TranscriptCheckpointStore.digest(Data("\(audioHash)|\(provider)|\(duration)|300|5|raw-v1|\(namespace)".utf8))
+                    root = URL.applicationSupportDirectory.appending(path:"TranscriptionBenchmark/\(identity)")
+                }
                 let provenance = try AlignmentProvenance(bookSHA256:bookHash,audioSHA256:audioHash,sourceIndexSignature:source.sourceIndexSignature,
                     transcriptionSignature:provider,transcriptIdentity:identity,audioDuration:duration)
                 let index = try BookAnchorIndex(sentences:source.sentences.map { AlignmentSentence(id:$0.id,chapter:$0.href,words:$0.words) })

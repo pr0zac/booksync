@@ -11,6 +11,13 @@ The app still opens its empty
 library; import, reading/playback controls, end-user preparation UI, and
 synchronization remain later tasks. See TASKS.md for current acceptance evidence.
 
+**Immediate milestone:** the owner approved D01–D03, a one-book experimental
+reading/listening demo using Alice's saved transcription. It will connect the
+existing EPUB navigator and Swift alignment pipeline to actual playback and
+progress switching. Benchmark/controller work is parked. This development demo
+does not establish the full multi-book accuracy or physical-device acceptance
+gate. See the [implementation plan](docs/plans/2026-11-16-one-book-demo.md).
+
 T03 verified local English transcription on the phone: MP3/M4B samples, bounded
 windows, durable checkpoints, native cancellation, an eight-hour thermal-pause/
 resume run, and a fresh Airplane Mode sample. The DEBUG-only benchmark lab is
@@ -24,7 +31,7 @@ also fall short; WhisperKit's earlier development comparison was insufficient.
 Brief internal pauses can now be represented separately from original word
 timing in experimental maps. T04B's acoustic boundary prototype improves Oz to
 the coverage target, while Alice and Pride still fall short. Contextual sentence
-association and intervals are the next assessment; no synchronized product route is
+association and intervals have been investigated; no synchronized product route is
 accepted. The main app milestones
 remain gated. See
 [alignment-feasibility.md](docs/reports/alignment-feasibility.md),
@@ -42,6 +49,8 @@ The current setup evidence and remaining blockers are in
 - `BookSync.xcodeproj`: native iPhone app and hosted test target; shared `BookSync`
   scheme; exact Readium 3.11.1 requirement.
 - `BookSync/App`: minimal SwiftUI entry screen, with no simulated book behavior.
+- `BookSync/Demo`: DEBUG-only prepared Alice loader for D01–D03. It reuses the
+  original saved transcription manifest; the visible reader/player follows in D03.
 - `BookSync/Core`: platform-independent validated original-audio time intervals.
 - `BookSync/Audio`: bounded AVFoundation decode/resample to temporary PCM windows.
 - `BookSync/Alignment`: pure bounded matching, evidence assembly, validated maps,
@@ -102,6 +111,28 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcodebuild -version
 xcodebuild -showsdks
 ```
+
+## Prepare the experimental Alice pair
+
+For the one-book development demo, the existing public Alice inputs are kept in
+ignored `LocalReports/T04-PublicSamples/`. A fresh alignment can be assembled
+without speech/model work using the job in ignored `LocalReports/AliceDemo/`:
+
+```sh
+env CLANG_MODULE_CACHE_PATH="$PWD/.build/clang-cache" \
+  SWIFTPM_MODULECACHE_OVERRIDE="$PWD/.build/swift-cache" \
+  swift run --jobs 2 --cache-path .build/cache --config-path .build/config \
+  --security-path .build/security --manifest-cache local \
+  BookSyncAlignmentLab LocalReports/AliceDemo/job.json
+```
+
+The job uses the complete saved checkpoints and current source-v2 index; omit
+labels to prepare without evaluation. Its output directory must not exist.
+Generated maps and source media stay outside Git. On iOS the demo prepares from
+the cached `AlignmentAlice.epub`/`.mp3` and the original saved checkpoint root,
+then reopens the map against the actual current-platform publication index.
+This establishes compatibility, not accuracy. See the
+[D01 verification record](docs/reports/d01-demo-pair.md).
 
 ## Pure tests on Mac
 

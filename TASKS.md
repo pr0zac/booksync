@@ -15,8 +15,9 @@ result or accuracy/route acceptance follows.
 T04O's measured optimizations preserve semantics but Pride still exceeds2GiB;
 the reviewed diagnostic reaches plan inventory construction. T04P completes the
 reviewed representation assessment; its transient-lifetime candidate remains
-unaccepted after incomplete generated verification. Next: T04Q storage retained
-during inventory construction. See Git history
+unaccepted after incomplete generated verification. T04Q and its controller work
+are parked. **Next: D01–D03, the owner-approved one-book synchronization demo.**
+The full feasibility route remains unaccepted. See Git history
 for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -26,7 +27,9 @@ audiobook locally and synchronizes sentence-level progress with live highlightin
 
 **Architecture:** Native Swift/SwiftUI app; an EPUB adapter and audio adapter;
 replaceable local transcription; pure alignment and progress-coordination logic;
-durable preparation jobs and local storage. Prove alignment before the main build.
+durable preparation jobs and local storage. The approved experimental demo below
+connects existing components before the full feasibility gate; the main production
+milestones retain that gate.
 
 **Candidate stack:** Swift, SwiftUI, Readium Swift Toolkit, AVFoundation,
 SpeechAnalyzer/SpeechTranscriber, SwiftData, and versioned local artifact files.
@@ -68,6 +71,60 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
   matching, silent gap jumping, or background-audio preparation workaround.
 - File lists describe intended outputs; checked items and linked verification
   records determine current implementation status.
+
+## Immediate milestone — One-book synchronized reading/listening demonstration
+
+Owner-approved 2026-11-16. Execute D01–D03 in order, with focused checks,
+independent review and one detailed commit per completed task. These tasks are an
+explicit exception to waiting for T04Q/full route acceptance. They do not complete
+T05–T12 or waive their remaining requirements. Keep the unfinished research parked.
+Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
+
+- [x] **D01 — Load one fully prepared experimental pair**
+  - Depends on: existing T02/T03/T04 Swift components; owner-approved demo scope.
+  - Files: `BookSync/Demo/DemoBookLoader.swift`, focused hosted loader tests,
+    project references, README and `docs/reports/d01-demo-pair.md`.
+  - Reuse Alice's EPUB/audio and complete saved checkpoints. Assemble/reopen a
+    fresh map without transcription, using current on-device source IDs. Verify
+    source/audio/index/map provenance and bounded reads; missing or incompatible
+    input fails clearly. Keep media/transcripts/derived maps out of Git.
+  - Acceptance: app/hosted tests compile; focused failure checks pass; a fresh
+    Swift-only Mac run validates all34 Alice windows and publishes a reopenable
+    current map. Record Mac versus phone evidence separately. Opening/quality are
+    distinct: no accepted accuracy or phone result is implied.
+  - Verification: fresh Mac Swift-only preparation validates all 34 windows and
+    reopens a current map (1,636/1,890 timed sentences, 254 unmatched; not accuracy).
+    The iOS 27.2 simulator hosted suite passes 5/5, zero skips, including the actual
+    prepared pair. Saved-manifest reuse fixes the reproduced OS-signature mismatch
+    while retaining original provider/identity. Project plist and whitespace checks
+    pass. Independent exact code/test/config/docs review approves without material
+    findings; final tracking-only changes require scoped follow-up before commit.
+    Physical-phone behavior remains unverified. [Report](docs/reports/d01-demo-pair.md).
+
+- [ ] **D02 — Coordinate reading and listening positions**
+  - Depends on: D01 and existing validated `AlignmentMap` lookups. Covers R06/R07.
+  - Files: pure progress code under `BookSync/Alignment/` and focused tests.
+  - One authority, revisioned effects, actual audio time, explicit read navigation,
+    exact paused-time resume, backward movement, follow suspension and clear gaps.
+    Programmatic navigation never causes playback seeks; stale completions lose.
+  - Acceptance: focused tests cover these transitions using generated map fixtures;
+    all existing pure tests pass. No player/UI/framework code in the reducer.
+
+- [ ] **D03 — Read, listen and highlight in the app**
+  - Depends on: D01/D02. Covers demonstration portions of R03/R04/R06/R07.
+  - Files: small local AVPlayer adapter, DEBUG demo view/model, SwiftUI navigator
+    wrapper, targeted `PublicationSession`/sentence-script additions and tests.
+  - Expose the demo from the Debug app. Play/pause/seek actual audio; follow
+    mapped sentence changes, clear highlights in gaps, support Read/Listen and
+    explicit reading/page actions plus Return to narration. Resolve viewport
+    anchors from original DOM ranges, never repeated-text search or page ratios.
+  - Keep Readium logging disabled; release player observers and audio resources.
+    Label experimental alignment and failures clearly. No library, import flow,
+    new transcription or background/remote-control expansion in this task.
+  - Acceptance: pure tests and app/hosted build pass; real navigator tests verify
+    highlight/clear and user/programmatic event separation. Record a simulator or
+    phone end-to-end demonstration, and explicitly leave any unavailable physical
+    listening/visible-latency checks pending. Full acceptance remains separate.
 
 ## Milestone 0 — Establish feasibility
 
@@ -1077,14 +1134,28 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     inventory-stage stop. Covers: R02, R05, R08.
   - Planned files: new versioned ignored generated descriptor/storage prototypes;
     `docs/reports/t04q-retained-descriptors.md`; any reviewed design amendment.
-  - [ ] Independently design a change to storage that remains live during the
+  - [x] Independently design a change to storage that remains live during the
     observed inventory stage: issued snapshot/final descriptor, private clone,
     decoded view, catalog or growing inventory/output indices. Use the accepted
     container/payload/fact comparisons; do not infer an exclusive allocation owner.
     Declare the appropriate bounded verification scope before implementation. Use
     the accepted F6 baseline; do not incorporate P's unaccepted probe candidate
     without finishing its verification. Keep every P setup/timeout record.
-  - [ ] Verify complete first validation, immutable ownership, callback/mutation
+    Read-only caller inspection finds no external dependency on private scalar
+    node layout. Independent design review approves compact leaves with a private
+    None marker for one-file candidate implementation/generated guards only.
+    Explicit semantic cycle/lifetime tests may collect GC; memory workers may not.
+    Genuine scalar-wrapper/None-sharing RED and30 focused host GREEN methods
+    pass, with exact SourceBook work2180/2560/58/768 and51 callbacks. Independent
+    early code review finds no material issue across55 bindings,24 F6 origins and
+    110 support bindings. Expanded20-method guards cover all seven source shapes
+    and remaining focused boundaries. After reviewed runtime/audit corrections
+    and exact three-file cache recovery, all eight fresh V3 jobs pass:200 methods
+    across host/pinned normal/-O, zero failures/errors/skips, matching204 project
+    and1693 stdlib pre/post bindings per job. Complete independent component/result
+    review accepts that generated scope; production bytes are unchanged and no
+    numerical memory improvement or actual-book capacity is accepted yet.
+  - [x] Verify complete first validation, immutable ownership, callback/mutation
     safety, exact memberships/rows/alternatives, weak expiry and honest current
     work. Keep original50M/300s/2GiB/5s-cleanup limits. No cuts, caller flags,
     cap raises, hidden retries or output-conditioned qualification. Preserve all
@@ -1092,9 +1163,25 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     Keep all105 full selected windows,97347 ASR-word incidences, five opaque
     identities,196694 old units,4476 claims and all47 native unavailable outcomes.
     Every currently unavailable native outcome remains `None`.
+    Complete independent review accepts the compact-leaf component's semantic/
+    accounting equivalence and200 generated checks within the declared scope;
+    memory gain, integration, actual books and phone capacity remain unestablished.
   - [ ] Demonstrate retained-storage behavior and complete semantic equivalence
     with generated fixtures and strict host/pinned normal/-O guards before any
-    prospectively reviewed actual-book attempt. Probe release alone is insufficient.
+    prospectively reviewed actual-book attempt. P's probe evidence alone does not
+    justify that attempt.
+    Generated equivalence is accepted. A fresh paired56-worker memory design is
+    independently approved for producer/guard implementation only. The new
+    producer passes focused host guards, tiny supervised workers for both variants,
+    and matching genuine generated SourceBook controls. Its exact checkpoint is
+    independently reviewed. A parent runtime-lifetime custody gap is reproduced,
+    corrected and approved in scoped follow-up with clean and late-mutation
+    controls. Broad four-mode/history/failure verification is now in progress;
+    complete producer/execution reviews remain and no measurement ran.
+    Controller/exec-gate work is now parked after the owner's concern about
+    over-engineering. The owner approved D01–D03's experimental reader/player
+    demonstration on2026-11-16; it does not establish a feasible production route
+    or change the full acceptance criteria.
   - [ ] Reproduce all three books in a NEW complete fixed proof scope, with
     planned cancellation/recovery, two fresh passes, caches and global closure;
     independently review complete results before expected values. A further stop
@@ -1111,6 +1198,7 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     feasibility follows from a generated memory result. T05 remains blocked until
     an explicit feasible route and required held/full-context/device/resource/
     visible-latency evidence exist.
+    [Investigation report](docs/reports/t04q-retained-descriptors.md).
 
 ## Milestone 1 — Own the files and persisted state
 
