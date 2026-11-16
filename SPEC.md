@@ -289,6 +289,44 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   cost or operational source proof. See the
   [pronunciation report](docs/reports/t04m-pronunciation-capacity.md) and the
   [joint source/physical assessment](docs/reports/t04l-joint-source-physical.md).
+  The joint source/physical proof must retain the complete selected original ASR
+  windows, every transcript word and transition frame, opaque identities and all
+  original source alternatives. Native success alone cannot establish complete
+  word/frame conservation or source correspondence. Branching paths with different
+  lexical ownership partitions remain explicitly unavailable under the initial
+  single-path importer; never select a favorable path or infer precise times.
+  Decode/clock checks must account for original-timeline conversion and priming.
+  Generated sample/relative-phase equality does not establish absolute player-clock
+  identity or sentence-timing accuracy. The pinned compiler retains raw priors but
+  inherits Kalpy0.10.5's0.01 probability floor in compiled costs; record and verify
+  that effective behavior rather than claiming raw-value cost preservation. See
+  [full-window intake](docs/decisions/full-window-physical-intake.md).
+  Constructor reuse must preserve complete original predicates and alternatives,
+  cancellation and the unchanged shared50-million-work-unit limit. Context indexes
+  bind genuine immutable source/lexical graphs and complete-window uniqueness,
+  including duplicates outside overlap, canonical barriers and opaque material.
+  Measurement still reconstructs every fact; only validated performance accounting
+  may differ. No caller flag, output admission or target time can qualify reuse.
+  Fixed pairwise conflicts may be reused within one removal-only closure after a
+  complete first sweep evaluates every initial claimant and all conflicting
+  endpoints are removed simultaneously. Later deletion-only subsets cannot gain
+  those conflicts. Dynamic coarse/absolute/unknown vetoes, restored geometry and
+  relation dependencies must still follow every round's complete current state.
+  Reuse must preserve every round's reasons, removals and final geometry with honest
+  work accounting. Generated equivalence and new complete-book evidence are
+  required; reuse alone does not establish fit within unchanged resource limits.
+  Incremental dynamic state must begin with every original old-unit veto and
+  modeled word, including unavailable, out-of-scope and opaque material. Qualified
+  roots, native unit memberships and modeled word identities remain distinct.
+  Losing the final supporting class restores unknown words; losing a relation
+  restores the replaced old unit's geometry. Preserve exact merged unions and
+  serialization, complete starting-snapshot reasons and simultaneous removals.
+  Restore their effects for the next round, retaining the terminal stable round.
+  Delta queries require a separate equivalence argument and validated exact-state
+  checkpoint; no same-round propagation, output-based promotion or uncharged cache
+  may replace those predicates. Final ledgers/maps still materialize completely.
+  Implementation status, stopped scopes and measurements belong in the
+  [T04N report](docs/reports/t04n-operational-joint-proof.md) and task record.
   No operational certificate/map/route is accepted. See the
   [source preflight](docs/reports/t04k-source-replacement.md) and
   [support audit](docs/reports/t04j-support-fates.md).

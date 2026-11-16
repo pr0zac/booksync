@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M/T04N, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
@@ -9,7 +9,11 @@ records a reproduced phonetic no-go. T04J completes the support audit and proves
 a fixed-recipe source-policy blocker. T04K completes correspondence preflight;
 T04L reproduces a complete-transcript/lexical prerequisite stop before model work.
 T04M completes and reproduces the bounded public-source pronunciation lexicon.
-Next: T04N operational source/physical proof and acoustic assessment. See Git history for separate detailed task commits.
+T04N completes a reviewed prerequisite no-go: Alice/Oz partial construction passes,
+but Pride exhausts the bounded preparation recipe before any round. No global
+result or accuracy/route acceptance follows.
+Next: T04O Pride capacity profiling and measured optimization. See Git history
+for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
 
@@ -887,7 +891,36 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     report/SPEC/TASKS evidence and separate detailed reviewed commit. No acoustic
     audio job, private upload or product-route acceptance follows automatically.
 
-- [ ] **T04N — Construct and assess the joint source/physical replacement proof**
+- [x] **T04N — Construct and assess the joint source/physical replacement proof**
+  - Assessment: **complete as a reviewed prerequisite no-go for the exact bounded
+    recipe**. This is not a claim that local processing is impossible. T05 remains
+    blocked. Final repository verification passes. Independent exact code/tests/
+    config/docs/message review verifies the evidence; its sole plan tracking-
+    wording correction is included in the final patch. Exact follow-up approval
+    gates the separate task commit.
+  - Delivered: complete source audit, native/pronunciation/codec prerequisites,
+    all49 native jobs with two105-window passes and24 caches, source/physical
+    constructors and complete removal-ledger/map/archive producer. Original97347
+    words/196694 old units/4476 claims and all47 unavailable outcomes remain.
+  - Verification: exact independent design/component/producer/config/execution/
+    result reviews; incremental-state/query component89 methods4 strict modes,
+    integrated producer128 methods4 strict modes. Full evidence and earlier failed
+    scopes are retained in the report.
+  - Partial actual result: planned Alice checkpoint cancellation and fresh
+    recovery pass; Oz1 fresh passes. Alice has1152 timings/26 rounds with49183609
+    map/42609986 archive charges; Oz has806 timings/24 rounds with41441196 map/
+    39402048 archive charges. These are construction results, not accuracy results.
+  - Stop: Pride1 fresh exhausts outer50M in the first coarse-union seed before
+    rounds,95.044s/1815429120B, clean exit2/empty stderr/no checkpoint. Independent
+    review verifies40081 bindings/all18 frames/all Alice/Oz saved rounds. Remaining
+    nine jobs/global bundle/labels/scoring are void and unrun. No complete three-
+    book reproduction, acoustic/device result or feasible route is accepted.
+  - Next: T04O profiles Pride before choosing another correctness-preserving
+    optimization. Generated diagnostic design is approved; actual execution still
+    needs separate producer/metadata/immutable-execution/result gates.
+    [Plan](docs/plans/2026-11-14-operational-joint-proof.md),
+    [contract](docs/decisions/operational-joint-proof.md),
+    [report](docs/reports/t04n-operational-joint-proof.md).
   - Depends on: T04M's complete pronunciation closure and retained T04L design.
   - Finish exact source/path/context/occurrence/boundary constructors and retirement
     ledger before operational implementation. Abstract type/acyclicity checks do
@@ -908,10 +941,36 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     A promising Mac result still needs held/full-context/physical-device/resource/
     visible-latency evidence and an explicit route choice. T05 stays blocked.
 
+
+- [ ] **T04O — Profile and resolve the Pride preparation-capacity stop**
+  - Depends on: T04N's reviewed prerequisite stop. Covers: R02, R05, R08.
+  - Planned files: new versioned ignored experiment kits retaining T04N lineage;
+    `docs/reports/t04o-pride-preparation-capacity.md`; any reviewed design amendment.
+  - [ ] Finish exact generated Pride-only fixed-field diagnostic, preserving the
+    complete partial scope and all accepted Alice/Oz artifacts; independently
+    review producer, metadata, one-shot execution and complete result.
+  - [ ] Measure preparation/intrinsic/map/ledger work and counts before choosing
+    an optimization. Source audit found duplicate full plan reconstruction, but
+    no cost dominance or safe ownership receipt is established yet.
+  - [ ] If justified, design and verify constructor-owned reuse or another
+    measured optimization with full original validation, alternatives, old-unit
+    and residual accounting, charged work, cancellation and forgery checks.
+  - [ ] Reproduce all three books in a NEW complete fixed proof scope, with
+    planned cancellation/recovery, two fresh passes, caches and global closure;
+    independently review complete results before expected values.
+  - [ ] Finish/review the unchanged evaluator's bounded outer wrapper, then run
+    unchanged36-control/five-rate development checks only after the global gate.
+  - Acceptance: complete measured assessment or a precise reviewed further stop;
+    unchanged50M/resource/source/accuracy limits, preserved original denominators,
+    no repair/retry of failed scopes, documentation and separate reviewed commit.
+    T05 remains blocked until an explicit feasible route and required device/
+    held/full-context/resource/visible-latency evidence exist. No upload follows.
+    [Report](docs/reports/t04o-pride-preparation-capacity.md).
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04N with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04O with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
