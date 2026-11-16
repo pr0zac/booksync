@@ -345,8 +345,15 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   may replace those predicates. Final ledgers/maps still materialize completely.
   Implementation status, stopped scopes and measurements belong in the
   [T04N report](docs/reports/t04n-operational-joint-proof.md),
-  [T04O capacity assessment](docs/reports/t04o-pride-preparation-capacity.md) and
-  task record.
+  [T04O capacity assessment](docs/reports/t04o-pride-preparation-capacity.md),
+  [T04P retained-storage assessment](docs/reports/t04p-retained-plan-capacity.md)
+  and task record. Generated representation measurements do not establish
+  original-book or phone capacity. Releasing the obsolete source/plan probe
+  earlier removes no probe live at the observed inventory stop. Earlier
+  allocation and allocator reuse/retention may still affect later RSS; a capacity
+  remedy is unestablished and a new complete proof scope is not justified by this
+  evidence alone. Further retained-storage changes require separate equivalence
+  and resource evidence; complete-book capacity requires new reproduction.
   No operational certificate/map/route is accepted. See the
   [source preflight](docs/reports/t04k-source-replacement.md) and
   [support audit](docs/reports/t04j-support-fates.md).

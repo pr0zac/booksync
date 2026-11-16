@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M/T04N/T04O, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M/T04N/T04O/T04P, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
@@ -13,8 +13,10 @@ T04N completes a reviewed prerequisite no-go: Alice/Oz partial construction pass
 but Pride exhausts the bounded preparation recipe before any round. No global
 result or accuracy/route acceptance follows.
 T04O's measured optimizations preserve semantics but Pride still exceeds2GiB;
-the reviewed diagnostic reaches plan inventory construction. Next: T04P retained-
-representation measurement and capacity follow-up. See Git history
+the reviewed diagnostic reaches plan inventory construction. T04P completes the
+reviewed representation assessment; its transient-lifetime candidate remains
+unaccepted after incomplete generated verification. Next: T04Q storage retained
+during inventory construction. See Git history
 for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -1018,39 +1020,102 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     held/full-context/resource/visible-latency evidence exist. No upload follows.
     [Report](docs/reports/t04o-pride-preparation-capacity.md).
 
-- [ ] **T04P — Measure retained plan storage and reassess preparation capacity**
+- [x] **T04P — Measure retained plan storage and reassess preparation capacity**
   - Depends on: T04O's reviewed further stop. Covers: R02, R05, R08.
   - Planned files: new versioned ignored generated investigation/optimization
-    kits; a separate capacity report; any prospectively reviewed design amendment.
-  - [ ] Audit simultaneous original/private snapshot, decoded source-view and
+    kits; `docs/reports/t04p-retained-plan-capacity.md`; any prospectively reviewed
+    design amendment.
+  - [x] Audit simultaneous original/private snapshot, decoded source-view and
     inventory/output lifetimes. Measure retained representation costs on coherent
     generated fixtures against exact F6 semantics before selecting a change.
     Stage/signal evidence alone does not establish exclusive allocation ownership.
-  - [ ] If justified, independently design, implement and verify bounded sharing
-    or lifetime changes. Preserve complete first validation, immutable ownership,
-    callback/mutation safety, all bindings/rows/alternatives, weak expiry, exact
-    semantic products and honestly charged current work. Keep50M/300s/2GiB/cleanup
-    limits. No cuts, cap raises, caller flags or output-conditioned qualification.
+    The corrected34-method producer passes four strict modes, zero skips, with
+    exact byte/origin/prepost checks; complete independent review approves the
+    fixed schedule. All28 workers finish once in order, cleanly, under the
+    stricter60s/512MiB generated limits. Independent complete result review accepts
+    all252 endpoint rows,285 original expected bindings,282 scope files and31
+    source bindings, with no material findings. At16384 generated units, two
+    descriptor trees add about31–32MiB; releasing the probe reduces current group
+    RSS by10–13.5MiB. Current RSS and self high-water remain separate, with allocator
+    effects explicit. The separate genuine SourceBook control preserves complete
+    facts, five audits and source2180/plan2560/view58/copy768 work. Measurement
+    establishes representation behavior, not original-book or phone capacity.
+    Earlier probe release passes independent design/early code review and focused
+    genuine RED/GREEN; complete generated verification stops at its declared
+    wall limit and the candidate remains unaccepted. The change targets
+    overlap during seal construction; neither probe is live at the observed
+    Pride inventory stop. Earlier allocator effects on later RSS are possible;
+    the evidence does not establish a capacity remedy or justify a scope alone.
+  - Candidate investigation: the two-file probe release preserves baseline
+    snapshot/plan/five-audit digests,51 callbacks and exact2180/2560/58/768 work in
+    11 focused host checks. Full host verification and the unchanged80-unit/
+    41-round method alone each exceed60s; both terminate/reap cleanly below512MiB.
+    Host -O and pinned modes are not run. No data/cap changes, integration, fully
+    verified optimization or new book attempt is accepted. The complete measured
+    assessment branch of this task is complete; candidate verification is not.
+  - Continuation: complete three-book reproduction and unchanged evaluation are
+    not executed here. The measured transient overlap is absent at the observed
+    inventory stop, so it cannot justify a new book scope. Retained-storage work
+    and those still-pending gates continue in T04Q; failed scopes remain void.
+  - Verification: representation producer34 methods/four strict modes,28 fixed
+    generated workers and252 independently accepted endpoint rows; genuine probe
+    RED/focused GREEN and bounded stopped-scope receipts. Exact code/tests/config/
+    documentation review verifies109 proposed bindings and353 post-stop bindings/
+    350 ASTs. Its sole material finding is an overstated causal claim, corrected
+    to distinguish the absent probe from unestablished later allocator/RSS effects.
+    Scoped approval of the final correction is required before commit and recorded
+    with task evidence. Original50M/300s/2GiB/5s-cleanup limits remain unchanged.
+  - Acceptance: complete measured assessment or a precise reviewed further stop;
+    unchanged source/accuracy/resource limits and original denominators, independent
+    exact code/tests/config/docs review, verification and a separate detailed commit.
+    T05 remains blocked without an explicit feasible route and required held/
+    full-context/device/resource/visible-latency evidence. No upload is authorized.
+    [Report](docs/reports/t04p-retained-plan-capacity.md).
+
+- [ ] **T04Q — Reduce retained preparation storage during inventory construction**
+  - Depends on: T04P's accepted representation assessment and the unchanged T04O
+    inventory-stage stop. Covers: R02, R05, R08.
+  - Planned files: new versioned ignored generated descriptor/storage prototypes;
+    `docs/reports/t04q-retained-descriptors.md`; any reviewed design amendment.
+  - [ ] Independently design a change to storage that remains live during the
+    observed inventory stage: issued snapshot/final descriptor, private clone,
+    decoded view, catalog or growing inventory/output indices. Use the accepted
+    container/payload/fact comparisons; do not infer an exclusive allocation owner.
+    Declare the appropriate bounded verification scope before implementation. Use
+    the accepted F6 baseline; do not incorporate P's unaccepted probe candidate
+    without finishing its verification. Keep every P setup/timeout record.
+  - [ ] Verify complete first validation, immutable ownership, callback/mutation
+    safety, exact memberships/rows/alternatives, weak expiry and honest current
+    work. Keep original50M/300s/2GiB/5s-cleanup limits. No cuts, caller flags,
+    cap raises, hidden retries or output-conditioned qualification. Preserve all
+    original sources and every failed scope; review exact code/tests/config/docs.
+    Keep all105 full selected windows,97347 ASR-word incidences, five opaque
+    identities,196694 old units,4476 claims and all47 native unavailable outcomes.
+    Every currently unavailable native outcome remains `None`.
+  - [ ] Demonstrate retained-storage behavior and complete semantic equivalence
+    with generated fixtures and strict host/pinned normal/-O guards before any
+    prospectively reviewed actual-book attempt. Probe release alone is insufficient.
   - [ ] Reproduce all three books in a NEW complete fixed proof scope, with
     planned cancellation/recovery, two fresh passes, caches and global closure;
-    independently review complete results before expected values. Further memory
-    evidence and a reviewed change precede another scope; failed scopes stay void.
+    independently review complete results before expected values. A further stop
+    keeps the remaining jobs void and requires a measured next decision.
   - [ ] Finish/review the unchanged evaluator's bounded outer wrapper, then run
     unchanged36-control/five-rate development checks only after the global gate.
     Its pure approval-schema component has49 generated methods/four strict modes
     and independent follow-up approval. The metadata-gate slice has19 host methods
     and independent fixes review. Complete wrapper/four-mode/freezer/launcher and
     actual evaluation remain pending; accepted components stay unchanged.
-  - Acceptance: complete measured assessment or a precise reviewed further stop;
-    unchanged source/accuracy/resource limits and original denominators, independent
-    exact code/tests/config/docs review, verification and a separate detailed commit.
-    T05 remains blocked without an explicit feasible route and required held/
-    full-context/device/resource/visible-latency evidence. No upload is authorized.
+  - Acceptance: complete measured assessment or a precise reviewed further stop,
+    unchanged original denominators/accuracy/resource limits, independent exact
+    review, verification and a separate detailed commit. No route, upload or phone
+    feasibility follows from a generated memory result. T05 remains blocked until
+    an explicit feasible route and required held/full-context/device/resource/
+    visible-latency evidence exist.
 
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04P with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04Q with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
