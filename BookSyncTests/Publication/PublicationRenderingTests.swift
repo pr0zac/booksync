@@ -14,6 +14,71 @@ private final class FixtureBundleToken: NSObject {}
 @Suite(.serialized)
 @MainActor
 struct PublicationRenderingTests {
+    @Test("A superseded cached-view clear does not erase a newer highlight")
+    func supersededCachedClear() async throws {
+        let slow = WKWebView(), cached = WKWebView()
+        for web in [slow, cached] {
+            web.loadHTMLString("<html><body>Example sentence.</body></html>", baseURL: nil)
+            for _ in 0..<100 {
+                if (try? await web.evaluateJavaScript("document.body?.textContent")) as? String == "Example sentence." { break }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        let put = "(() => { const r=document.createRange(); r.selectNodeContents(document.body); CSS.highlights.set('booksync-current',new Highlight(r)); return CSS.highlights.has('booksync-current'); })()"
+        #expect(try await cached.evaluateJavaScript(put) as? Bool == true)
+        _ = try await slow.evaluateJavaScript("(() => { const del=CSS.highlights.delete.bind(CSS.highlights); CSS.highlights.delete = k => { const end=performance.now()+500; while(performance.now()<end) {} return del(k); }; })()")
+        var current = true, began = false
+        let old = Task { await PublicationSession.clearHighlights(in: [slow, cached], whileCurrent: { began = true; return current }) }
+        for _ in 0..<100 where !began { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(began)
+        try await Task.sleep(for: .milliseconds(100))
+        current = false
+        #expect(try await cached.evaluateJavaScript(put) as? Bool == true)
+        _ = await old.value
+        #expect(try await cached.evaluateJavaScript("CSS.highlights.has('booksync-current')") as? Bool == true)
+    }
+    @Test("A cancelled highlight cannot clear an existing range")
+    func cancelledHighlight() async throws {
+        let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping3", withExtension: "epub"))
+        let document = try await PublicationSession.open(file: url)
+        let sentences = document.sentences.filter { $0.originalText == "Repeat." }
+        let original = try #require(sentences.first), other = try #require(sentences.last)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let old = scene.windows.first(where: \.isKeyWindow), window = UIWindow(windowScene: scene)
+        let navigator = try document.makeNavigator()
+        window.rootViewController = navigator; window.makeKeyAndVisible()
+        defer { window.isHidden = true; old?.makeKeyAndVisible() }
+        try await document.go(to: original.id, in: navigator, origin: .restoration)
+        let expected = try PreciseSentenceScript.make(sentence: original, scroll: false, follow: false, compareHighlight: true)
+        let operation = Task { try await document.highlight(other.id, in: navigator, following: false) }
+        operation.cancel()
+        _ = try? await operation.value
+        let value = try #require(try await javascript(expected, in: navigator) as? [String: Any])
+        #expect(value["ok"] as? Bool == true)
+    }
+    @Test("A same-resource highlight does not reset the page and can be cleared")
+    func highlightWithoutFollowing() async throws {
+        let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping3", withExtension: "epub"))
+        let document = try await PublicationSession.open(file: url)
+        let sentence = try #require(document.sentences.first { $0.originalText == "Repeat." })
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let old = scene.windows.first(where: \.isKeyWindow), window = UIWindow(windowScene: scene)
+        let navigator = try document.makeNavigator()
+        window.rootViewController = navigator; window.makeKeyAndVisible()
+        defer { window.isHidden = true; old?.makeKeyAndVisible() }
+        try await document.go(to: sentence.id, in: navigator, origin: .restoration)
+        let before = try await javascript("scrollX", in: navigator) as? Double
+        try await document.highlight(sentence.id, in: navigator, following: false)
+        #expect(try await javascript("scrollX", in: navigator) as? Double == before)
+        let visible = try #require(await document.firstFullyVisibleSentence(in: navigator))
+        let visibleSentence = try #require(document.sentences.first { $0.id == visible })
+        let query = try PreciseSentenceScript.make(sentence: visibleSentence, scroll: false, follow: false, query: true)
+        let result = try #require(try await javascript(query, in: navigator) as? [String: Any])
+        #expect(result["ok"] as? Bool == true)
+        #expect(try await javascript("scrollX", in: navigator) as? Double == before)
+        await document.clearHighlight(in: navigator)
+        #expect(try await javascript("CSS.highlights.has('booksync-current')", in: navigator) as? Bool == false)
+    }
     @Test("An image drop cap resolves through actual DOM boundaries and restores after reflow", arguments: [2, 3])
     func imageDropCapRoundtrip(version: Int) async throws {
         let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping\(version)", withExtension: "epub"))

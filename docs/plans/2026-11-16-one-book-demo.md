@@ -105,28 +105,34 @@ consumes that API. Keep AVPlayer/Readium out of this file.
 targeted `PublicationSession.swift` and `PreciseSentenceScript.swift` changes;
 hosted tests and Xcode references; README/report `d03-one-book-demo.md`.
 
-- [ ] Verify new AVPlayer/Readium calls against installed SDK/official source.
+- [x] Verify new AVPlayer/Readium calls against installed SDK/official source.
   Use real player time, bounded periodic updates, zero-tolerance revisioned seeks,
   observer cleanup, item failure/end and interruption/headphone handling without
   automatic resume. No background/remote-control feature work here.
-- [ ] Embed the existing navigator. Add a separate clear-highlight operation and
+- [x] Embed the existing navigator. Add a separate clear-highlight operation and
   following update that does not reset the resource to progression0 per tick.
   Navigate only on sentence/resource change; keep exact DOM-range verification.
-- [ ] Resolve explicit settled page position through sentence range geometry;
+- [x] Resolve explicit settled page position through sentence range geometry;
   do not use rendered offsets, quote search or generic element locators as sentence
   IDs. Unresolved pages remain unsynchronized. Distinguish programmatic/layout
   callbacks from genuine user intent. Preserve gesture browsing/follow suspension.
-- [ ] Connect D02 effects to real adapters, rejecting stale completion revisions.
+- [x] Connect D02 effects to real adapters, rejecting stale completion revisions.
   Provide Play/Pause, ±15s, Read/Listen, page navigation and Return to narration.
   Display Experimental alignment, preparation/failure state and gap status.
   Offer an explicit first-mapped-passage action to make the demo easy to start;
   do not silently skip the book's unmapped front matter or audio introduction.
-- [ ] Add a DEBUG entry from ContentView and optional `--book-demo` launch. Preserve
+- [x] Add a DEBUG entry from ContentView and optional `--book-demo` launch. Preserve
   the existing transcription-lab entry; no sample download or retranscription.
-- [ ] Run pure and targeted real-navigator checks; build app/hosted tests. Install
+- [x] Run pure and targeted real-navigator checks; build app/hosted tests. Install
   and exercise on an available simulator/phone, recording exactly what ran.
   Physical listening/latency checks require the actual phone; leave unavailable
   checks pending rather than substituting mocks. Review/commit D03.
+
+Verified simulator evidence and independent review are recorded in the
+[D03 report](../reports/d03-one-book-demo.md). The owner confirms basic phone
+playback, advancing highlighting and both reading/listening switches. Physical
+gesture/route/interruption behavior and measured visible latency remain pending.
+This completion does not accept the alignment-accuracy or production-route gates.
 
 ## Execution notes
 

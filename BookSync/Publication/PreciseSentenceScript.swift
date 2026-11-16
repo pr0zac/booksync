@@ -14,7 +14,7 @@ enum PreciseSentenceScript {
         let excludedEPUBTypes: [String] = PublicationTextPolicy.excludedEPUBTypes
     }
 
-    static func make(sentence: IndexedSentence, scroll: Bool) throws -> String {
+    static func make(sentence: IndexedSentence, scroll: Bool, follow: Bool = true, query: Bool = false, compareHighlight: Bool = false) throws -> String {
         let value = Payload(href: sentence.href, originalText: sentence.originalText, source: sentence.source, imageLetters: sentence.imageLetters)
         let payload = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
         return #"""
@@ -84,6 +84,18 @@ enum PreciseSentenceScript {
             if (projectedLetters.length !== p.imageLetters.length || projectedLetters.some((v,i) =>
                 v.character !== p.imageLetters[i].character || v.utf16Offset !== p.imageLetters[i].utf16Offset)) return fail('image-source');
             if (normalized(semantic) !== normalized(p.originalText)) return fail('text');
+            if (\#(compareHighlight ? "true" : "false")) {
+                const current = CSS.highlights.get('booksync-current');
+                const shown = current && [...current][0];
+                return {ok: !!shown && shown.startContainer === range.startContainer && shown.startOffset === range.startOffset &&
+                    shown.endContainer === range.endContainer && shown.endOffset === range.endOffset, reason: 'comparison'};
+            }
+            if (\#(query ? "true" : "false")) {
+                const rects = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+                for (const image of seenImages) rects.push(image.getBoundingClientRect());
+                const fits = rects.length > 0 && rects.every(r => r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1);
+                return fits ? {ok: true, reason: 'visible'} : fail('viewport');
+            }
             let style = document.getElementById('booksync-highlight-style');
             if (!style) {
                 style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
@@ -94,6 +106,7 @@ enum PreciseSentenceScript {
             CSS.highlights.set('booksync-current', new Highlight(range));
             const rect = range.getClientRects()[0];
             if (!rect || !rect.width) return fail('geometry');
+            if (!\#(follow ? "true" : "false")) return {ok: true, reason: 'resolved'};
             if (\#(scroll ? "true" : "false")) {
                 document.scrollingElement.scrollTo({top: rect.top + scrollY, behavior: 'instant'});
             } else {

@@ -3,18 +3,19 @@
 A personal-use iPhone app for pairing an EPUB with its unabridged English MP3/M4B
 audiobook and keeping reading/listening progress synchronized at sentence level.
 
-**Current state:** T01's native app/test harness is verified: core and hosted
-simulator tests passed, the signed app installed on the iPhone, and the owner
-confirmed its empty-state screen after developer trust. T02's EPUB source-location
-and highlighting prototype passed Mac, simulator, and physical iPhone checks.
-The app still opens its empty
-library; import, reading/playback controls, end-user preparation UI, and
-synchronization remain later tasks. See TASKS.md for current acceptance evidence.
+**Current state:** D01/D02 provide a validated prepared-pair loader and pure
+progress coordinator. The DEBUG app now includes an experimental Alice
+reader/player demo with actual audio playback, sentence
+highlighting and Read/Listen switching. General file import, a persistent library
+and production acceptance remain later tasks. T01's native setup and T02's source
+locations were verified on simulator and phone; current evidence is in TASKS.md.
 
-**Immediate milestone:** the owner approved D01–D03, a one-book experimental
-reading/listening demo using Alice's saved transcription. It will connect the
-existing EPUB navigator and Swift alignment pipeline to actual playback and
-progress switching. Benchmark/controller work is parked. This development demo
+**Completed development milestone:** D01–D03 connect Alice's saved transcription,
+the EPUB navigator and Swift alignment pipeline to actual playback and progress
+switching. The reader/player demonstration is verified in the simulator, and the
+owner confirms audible narration with advancing highlighting on the iPhone.
+Measured visible latency remains pending. Benchmark/controller work
+is parked. This development demo
 does not establish the full multi-book accuracy or physical-device acceptance
 gate. See the [implementation plan](docs/plans/2026-11-16-one-book-demo.md).
 
@@ -50,7 +51,7 @@ The current setup evidence and remaining blockers are in
   scheme; exact Readium 3.11.1 requirement.
 - `BookSync/App`: minimal SwiftUI entry screen, with no simulated book behavior.
 - `BookSync/Demo`: DEBUG-only prepared Alice loader for D01–D03. It reuses the
-  original saved transcription manifest; the visible reader/player follows in D03.
+  original saved transcription manifest, with a real Readium/AVPlayer demo screen.
 - `BookSync/Core`: platform-independent validated original-audio time intervals.
 - `BookSync/Audio`: bounded AVFoundation decode/resample to temporary PCM windows.
 - `BookSync/Alignment`: pure bounded matching, evidence assembly, validated maps,
@@ -111,6 +112,40 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcodebuild -version
 xcodebuild -showsdks
 ```
+
+## Use the Debug Alice demo
+
+Build the Debug app and choose **Open Alice demo**. It requires the existing
+cached Alice EPUB, MP3 and complete saved transcription; these are development
+inputs, not bundled media. Opening the demo assembles a fresh map without
+transcription and does not autoplay.
+
+Choose **First mapped passage**, then **Play / Listen**. **Read** pauses at the
+corresponding sentence; listening again without reading movement retains the
+exact paused time. **Previous**/**Next** select a settled reading page, and
+**Choose sentence** explicitly adopts a visible sentence. Browsing during playback
+suspends following; **Return to narration** restores it. Unmapped positions show
+unavailable synchronization instead of seeking across a gap.
+
+The optional simulator launch entry is:
+
+```sh
+xcrun simctl launch --terminate-running-process "$BOOKSYNC_SIMULATOR_ID" \
+  local.booksync.BookSync --book-demo
+```
+
+For an installed signed Debug app on the phone, the equivalent entry is:
+
+```sh
+xcrun devicectl device process launch --device "$BOOKSYNC_COREDEVICE_ID" \
+  --terminate-existing local.booksync.BookSync -- --book-demo
+```
+
+The demo is labelled **Experimental alignment**. Compatibility and functional
+switching are tested separately from correspondence accuracy; the full feasibility
+targets remain unmet. The owner confirmed basic phone playback, advancing
+highlighting and both reading/listening switches. Measured visible latency and
+gesture/route checks are tracked in the [D03 report](docs/reports/d03-one-book-demo.md).
 
 ## Prepare the experimental Alice pair
 

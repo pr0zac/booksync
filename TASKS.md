@@ -16,7 +16,9 @@ T04O's measured optimizations preserve semantics but Pride still exceeds2GiB;
 the reviewed diagnostic reaches plan inventory construction. T04P completes the
 reviewed representation assessment; its transient-lifetime candidate remains
 unaccepted after incomplete generated verification. T04Q and its controller work
-are parked. **Next: D01–D03, the owner-approved one-book synchronization demo.**
+are parked. **D01–D03 deliver the owner-approved experimental one-book demo.**
+Measured phone latency and gesture/route checks remain pending; general file
+import and a persistent library are not implemented.
 The full feasibility route remains unaccepted. See Git history
 for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
@@ -116,7 +118,7 @@ Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
     Verification confirms test summaries, project plist and whitespace checks.
     Player/reader behavior remains D03 work. [Report](docs/reports/d02-sync-progress.md).
 
-- [ ] **D03 — Read, listen and highlight in the app**
+- [x] **D03 — Read, listen and highlight in the app**
   - Depends on: D01/D02. Covers demonstration portions of R03/R04/R06/R07.
   - Files: small local AVPlayer adapter, DEBUG demo view/model, SwiftUI navigator
     wrapper, targeted `PublicationSession`/sentence-script additions and tests.
@@ -131,6 +133,26 @@ Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
     highlight/clear and user/programmatic event separation. Record a simulator or
     phone end-to-end demonstration, and explicitly leave any unavailable physical
     listening/visible-latency checks pending. Full acceptance remains separate.
+  - Verification: the real Alice/AVPlayer/Readium simulator demonstration covers
+    natural sentence-boundary highlighting against exact DOM ranges, Read/Listen,
+    exact paused-time resume, explicit page selection and newer-action ordering.
+    Final Alice/audio suite: 9 passed, 0 failed/skipped. Corrected reader suite:
+    5 passing cases, 1 public-sample skip, 7 passing parameter executions;
+    cached-view clear and cancelled-highlight regressions also pass. All 183
+    pure tests pass with unchanged pure source. Independent review resolved and
+    approved pending-choice ordering, stale display and audio-session findings;
+    follow-up also approved Choose→Pause/interruption supersession. Simulator
+    iOS 27.2 results do not establish phone playback, accuracy or display latency.
+    The final audio suite records 18 main-thread audio-session runtime warnings,
+    retained as a disclosed experimental limitation. Signed generic-iOS Debug
+    build and signature verification pass; deployment minimum remains iOS 26.0.
+    Installed/launched on iPhone 15 Pro, iOS 27.2.1: restoring missing public
+    cached media lets all34 saved windows prepare a fresh current map in 1.742s
+    before publishing, without retranscription. The owner confirms audible
+    narration, advancing highlighting, paused-point resume and listening from a
+    newly selected reading page in a short phone trial. Full accuracy,
+    gestures/routes/interruptions and measured latency remain unverified.
+    [Report](docs/reports/d03-one-book-demo.md).
 
 ## Milestone 0 — Establish feasibility
 
