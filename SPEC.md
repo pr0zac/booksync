@@ -307,6 +307,24 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   including duplicates outside overlap, canonical barriers and opaque material.
   Measurement still reconstructs every fact; only validated performance accounting
   may differ. No caller flag, output admission or target time can qualify reuse.
+  Completed source-plan validation may be reused only with constructor-issued
+  bindings to the exact fully captured source, complete plan and catalog. Cover
+  every reachable mutable record and container membership; caller hashes, copied
+  dataclasses or flags cannot issue ownership. Keep first validation inputs stable,
+  check bindings after the last callback before reuse, and fail closed for stale
+  issued inputs. Unknown copies require full ordinary validation. Bound initial
+  private input freezing by the current work limit, then check cancellation before
+  normal validation; account for bounded startup cancellation latency. Charge real
+  setup/current checks, expire ownership without retaining deleted book graphs,
+  and preserve the original first-stage and shared limits. Initial setup overhead
+  and actual-book capacity require separate evidence.
+  Reproduced source catalogs may share immutable bytes only after both original
+  files retain their expected fingerprints and complete exact byte equality is
+  verified. A bounded streaming comparison must include all bytes, size and EOF;
+  hash equality alone cannot replace it. Freeze expected bindings and limits
+  before callbacks, recheck after the last callback, and return records from the
+  verified immutable bytes. Keep complete source-plan parsing and all original
+  predicates. Saving one buffer does not establish later preparation capacity.
   Fixed pairwise conflicts may be reused within one removal-only closure after a
   complete first sweep evaluates every initial claimant and all conflicting
   endpoints are removed simultaneously. Later deletion-only subsets cannot gain
@@ -326,7 +344,9 @@ Requirement IDs are referenced by the backlog and acceptance checks.
   checkpoint; no same-round propagation, output-based promotion or uncharged cache
   may replace those predicates. Final ledgers/maps still materialize completely.
   Implementation status, stopped scopes and measurements belong in the
-  [T04N report](docs/reports/t04n-operational-joint-proof.md) and task record.
+  [T04N report](docs/reports/t04n-operational-joint-proof.md),
+  [T04O capacity assessment](docs/reports/t04o-pride-preparation-capacity.md) and
+  task record.
   No operational certificate/map/route is accepted. See the
   [source preflight](docs/reports/t04k-source-replacement.md) and
   [support audit](docs/reports/t04j-support-fates.md).

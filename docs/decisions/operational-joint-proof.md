@@ -512,3 +512,51 @@ Keep caches independent of admission, retirement, output selection, annotations,
 target times and playback rates. No cross-pair or cross-preparation reuse occurs.
 Intrinsic identities exclude dataclass accounting; reported map/summary/archive
 costs remain truthful and full fresh/replay bytes remain identical within a recipe.
+
+
+## Constructor-owned source-plan validation reuse
+
+A completed full K/source plan may avoid duplicate reconstruction only through a
+constructor-issued receipt over the exact original captured source/plan/catalog.
+The full capture and plan validator predicates remain unchanged; source/K/L/native
+job/file custody remains independent of in-memory ownership. Public dataclass or
+MappingProxy appearance, hashes, caller flags, partial constructors and output
+admission cannot issue a receipt.
+
+Use stable private inputs throughout first validation, complete nested public
+storage/field/membership bindings, and a final callback-free check after the last
+current charge/cancellation callback. Known issued stale inputs fail closed;
+unknown copies retain the full ordinary reconstruction/equality path, including
+historical counters. Private canonical descriptors must not strongly retain
+mutable public containers or records that can acquire a back-reference to a root.
+Require exact builtin proxy backing or reject unsupported foreign accessors.
+
+Initial full refs/expected copying enforces the current numeric limit and charges
+container allocation before materialization. Cancellation precedes normal
+validation after this bounded private freeze; startup latency is explicitly
+bounded, not immediate. Issued copies precharge real current check/clone cost,
+validate current bindings, and clone private immutable descriptors. Record real
+first-stage ownership costs and preserve the unchanged50M/resource limits; never
+recharge historical work on a reuse hit as if reconstruction ran.
+
+Generated coherent source/map/ledger/archive equivalence and current-budget,
+callback, mutation, weak-lifetime and full-fallback guards precede integration.
+New complete-book/reproduction/global/result/accuracy/device gates remain
+separate. Current evidence is in the [T04O report](../reports/t04o-pride-preparation-capacity.md).
+
+## Bounded comparison of reproduced source catalogs
+
+Both original bound K catalogs remain required. Their complete immutable content
+may be shared after full fingerprint and exact byte-equality verification of both
+files. Keep the first verified bytes for the unchanged full source-plan parser;
+stream the second in bounded chunks, hashing and comparing every byte with exact
+length/EOF and the existing effective size limit. Hash equality alone is
+insufficient. Do not replace either original path with another same-hash path.
+
+Freeze both expected bindings and the effective limit before callbacks; validate
+them after the final callback. Return two distinct capture records from verified
+primitives sharing only immutable bytes. Never refresh authority from mutable
+capture fields or add a global book-data cache. Retain the source builder's
+binding/equality checks and all other source, plan, lexical and audit predicates.
+Record actual IO/memory effects separately from unchanged pure-work counters.
+Generated equivalence and later measured capacity remain separate gates.

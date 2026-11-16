@@ -1,6 +1,6 @@
 # BookSync implementation task list
 
-Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M/T04N, T02A and T02B deliverables complete.
+Status: T00–T04, T04A/T04B/T04C/T04D/T04E/T04F/T04G/T04H/T04I/T04J/T04K/T04L/T04M/T04N/T04O, T02A and T02B deliverables complete.
 Feasibility still has no accepted route. The owner accepts 0.5s highlight-transition
 delay; T04E records a numerical no-go, 2026-11-14.
 T04F and T04G record further measured no-go results. T04H records a prospective
@@ -12,7 +12,9 @@ T04M completes and reproduces the bounded public-source pronunciation lexicon.
 T04N completes a reviewed prerequisite no-go: Alice/Oz partial construction passes,
 but Pride exhausts the bounded preparation recipe before any round. No global
 result or accuracy/route acceptance follows.
-Next: T04O Pride capacity profiling and measured optimization. See Git history
+T04O's measured optimizations preserve semantics but Pride still exceeds2GiB;
+the reviewed diagnostic reaches plan inventory construction. Next: T04P retained-
+representation measurement and capacity follow-up. See Git history
 for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
 Contributor instructions: [AGENTS.md](AGENTS.md).
@@ -942,24 +944,73 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     visible-latency evidence and an explicit route choice. T05 stays blocked.
 
 
-- [ ] **T04O — Profile and resolve the Pride preparation-capacity stop**
+- [x] **T04O — Profile Pride and assess bounded capacity optimizations**
+  - Assessment: complete as a reviewed precise further capacity stop. Fresh scoped
+    repository verification passes. Exact independent code/tests/config/docs/message
+    review finds no material issue; its review-record follow-up gates the task commit.
+    Preparation is not resolved;
+    the remaining investigation/reproduction/evaluation continues in T04P below.
   - Depends on: T04N's reviewed prerequisite stop. Covers: R02, R05, R08.
   - Planned files: new versioned ignored experiment kits retaining T04N lineage;
     `docs/reports/t04o-pride-preparation-capacity.md`; any reviewed design amendment.
-  - [ ] Finish exact generated Pride-only fixed-field diagnostic, preserving the
+  - [x] Finish exact generated Pride-only fixed-field diagnostic, preserving the
     complete partial scope and all accepted Alice/Oz artifacts; independently
     review producer, metadata, one-shot execution and complete result.
-  - [ ] Measure preparation/intrinsic/map/ledger work and counts before choosing
-    an optimization. Source audit found duplicate full plan reconstruction, but
-    no cost dominance or safe ownership receipt is established yet.
-  - [ ] If justified, design and verify constructor-owned reuse or another
+  - [x] Measure preparation/intrinsic/map/ledger work and counts before choosing
+    an optimization. Reviewed counters and the original source audit establish
+    32237275 repeated plan-validation charges within43505251 preparation work.
+    Constructor-owned reuse is implemented and verified below; real-book capacity
+    remains unresolved after scope5.
+  - [x] If justified, design and verify constructor-owned reuse or another
     measured optimization with full original validation, alternatives, old-unit
     and residual accounting, charged work, cancellation and forgery checks.
-  - [ ] Reproduce all three books in a NEW complete fixed proof scope, with
-    planned cancellation/recovery, two fresh passes, caches and global closure;
-    independently review complete results before expected values.
-  - [ ] Finish/review the unchanged evaluator's bounded outer wrapper, then run
-    unchanged36-control/five-rate development checks only after the global gate.
+    Exact component review approves the three-file implementation;40 focused
+    methods and128 integrated methods each pass four strict modes/zero skips.
+    Initial ownership overhead is explicit. The reviewed new scope5 passes
+    Alice cancellation/recovery and Oz fresh, then stops at Pride's unchanged
+    2GiB sampled RSS limit. Complete independent partial-result review passes;
+    the remaining9 jobs/global are void. No exact failing stage or memory cause
+    is known.
+  - [x] Measure memory growth under scope5's recipe with a separately reviewed,
+    one-shot fixed-stage diagnostic and bounded RSS/cancellation-frame evidence.
+    Preserve original work/resource limits, source predicates and prior scopes;
+    stage association alone does not establish allocation ownership.
+    The updated kit passes43 methods in four strict modes. Exact producer,
+    immutable execution and complete result reviews pass. The one diagnostic
+    stops after source capture, comparing two equal94791209-byte catalogs before
+    plan entry. All497 samples/eight markers/ten safe frames are verified. This
+    supports a duplicate-buffer retention hypothesis, without proving exclusive
+    allocation ownership or the earlier scope5 stop location.
+  - [x] Verify bounded paired-catalog capture: retain the first verified catalog,
+    stream/hash/compare the complete second original file, and preserve exact
+    equality, both bindings, EOF/size, cancellation and all source predicates.
+    Independent design/path-fix reviews pass. The new component passes29 methods
+    in four strict modes with complete source/map/ledger/archive/work equality.
+    Exact component review passes; only two source files/two origin rows are
+    integrated. All128 existing integrated methods pass in four strict modes,
+    with90 modules/72 origins/91 pre/post hashes verified. Saving one buffer does
+    not establish later planning/map capacity. Exact producer/freeze/execution
+    reviews precede scope6: Alice cancellation/recovery and Oz fresh pass with
+    all semantic bytes/work counters equal to scope5; Pride again exceeds2GiB
+    (2171731968B/63.875s), exit-15/empty streams, no stage/checkpoint/products.
+    Complete independent result review passes; remaining9/global are void.
+  - [x] Locate memory growth under the scope6 paired-capture recipe using the
+    separately reviewed existing bounded diagnostic, with new custody and exact
+    SourceBook paired call. All50 current methods pass four strict modes; exact
+    producer/immutable execution/complete result reviews pass. Diagnostic2 records
+    source capture returning, then plan inventory construction before RSS stops
+    at2153512960B/59.456s. All545 samples/nine markers/11 safe frames are verified;
+    the43 samples after plan entry remain open/unmatched. No completed plan,
+    exclusive allocation owner or earlier scope6 location is established.
+  - Not reached: complete three-book reproduction/global closure and unchanged
+    evaluation. These remain explicit unchecked T04P deliverables. Scopes5/6
+    cannot be resumed. No capacity, accuracy, phone or route acceptance follows.
+  - Final verification:69 local links/37 unique task IDs,125 AST modules compiled
+    normal/-O on host/pinned, current148/original363 bindings, all retained strict
+    method logs and immutable numeric/receipt joins pass. No app/build/device
+    check is claimed; the four tracked changes are documentation only.
+    Independent final read-only subagent review verifies this exact change,
+    relevant ignored code/tests/config/evidence and detailed commit message.
   - Acceptance: complete measured assessment or a precise reviewed further stop;
     unchanged50M/resource/source/accuracy limits, preserved original denominators,
     no repair/retry of failed scopes, documentation and separate reviewed commit.
@@ -967,10 +1018,39 @@ Versions and exact interfaces are established in T01–T04, not assumed tested h
     held/full-context/resource/visible-latency evidence exist. No upload follows.
     [Report](docs/reports/t04o-pride-preparation-capacity.md).
 
+- [ ] **T04P — Measure retained plan storage and reassess preparation capacity**
+  - Depends on: T04O's reviewed further stop. Covers: R02, R05, R08.
+  - Planned files: new versioned ignored generated investigation/optimization
+    kits; a separate capacity report; any prospectively reviewed design amendment.
+  - [ ] Audit simultaneous original/private snapshot, decoded source-view and
+    inventory/output lifetimes. Measure retained representation costs on coherent
+    generated fixtures against exact F6 semantics before selecting a change.
+    Stage/signal evidence alone does not establish exclusive allocation ownership.
+  - [ ] If justified, independently design, implement and verify bounded sharing
+    or lifetime changes. Preserve complete first validation, immutable ownership,
+    callback/mutation safety, all bindings/rows/alternatives, weak expiry, exact
+    semantic products and honestly charged current work. Keep50M/300s/2GiB/cleanup
+    limits. No cuts, cap raises, caller flags or output-conditioned qualification.
+  - [ ] Reproduce all three books in a NEW complete fixed proof scope, with
+    planned cancellation/recovery, two fresh passes, caches and global closure;
+    independently review complete results before expected values. Further memory
+    evidence and a reviewed change precede another scope; failed scopes stay void.
+  - [ ] Finish/review the unchanged evaluator's bounded outer wrapper, then run
+    unchanged36-control/five-rate development checks only after the global gate.
+    Its pure approval-schema component has49 generated methods/four strict modes
+    and independent follow-up approval. The metadata-gate slice has19 host methods
+    and independent fixes review. Complete wrapper/four-mode/freezer/launcher and
+    actual evaluation remain pending; accepted components stay unchanged.
+  - Acceptance: complete measured assessment or a precise reviewed further stop;
+    unchanged source/accuracy/resource limits and original denominators, independent
+    exact code/tests/config/docs review, verification and a separate detailed commit.
+    T05 remains blocked without an explicit feasible route and required held/
+    full-context/device/resource/visible-latency evidence. No upload is authorized.
+
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04O with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: T04–T04P with an accepted feasible route. Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,
