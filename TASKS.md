@@ -101,7 +101,7 @@ Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
     findings; final tracking-only changes require scoped follow-up before commit.
     Physical-phone behavior remains unverified. [Report](docs/reports/d01-demo-pair.md).
 
-- [ ] **D02 — Coordinate reading and listening positions**
+- [x] **D02 — Coordinate reading and listening positions**
   - Depends on: D01 and existing validated `AlignmentMap` lookups. Covers R06/R07.
   - Files: pure progress code under `BookSync/Alignment/` and focused tests.
   - One authority, revisioned effects, actual audio time, explicit read navigation,
@@ -109,6 +109,12 @@ Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
     Programmatic navigation never causes playback seeks; stale completions lose.
   - Acceptance: focused tests cover these transitions using generated map fixtures;
     all existing pure tests pass. No player/UI/framework code in the reducer.
+  - Verification: 12 focused and 183 full pure Swift tests pass; the iOS 27.2
+    simulator hosted suite passes 12/12 with no skips. Independent review found a
+    same-sentence pending Return bug and an incomplete navigation cancellation
+    contract; both are corrected, regression-tested and approved in follow-up.
+    Verification confirms test summaries, project plist and whitespace checks.
+    Player/reader behavior remains D03 work. [Report](docs/reports/d02-sync-progress.md).
 
 - [ ] **D03 — Read, listen and highlight in the app**
   - Depends on: D01/D02. Covers demonstration portions of R03/R04/R06/R07.

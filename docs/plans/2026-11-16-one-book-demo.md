@@ -81,7 +81,7 @@ request pause/play, revisioned seek, display/clear highlight and reader navigati
 The implementation defines concrete event/effect associated values once; D03
 consumes that API. Keep AVPlayer/Readium out of this file.
 
-- [ ] Use generated two-sentence maps with a genuine gap for transition tests:
+- [x] Use generated two-sentence maps with a genuine gap for transition tests:
 
   ```swift
   // Reading a different mapped sentence chooses its start, without autoplay.
@@ -91,13 +91,13 @@ consumes that API. Keep AVPlayer/Readium out of this file.
   // Programmatic follow and stale completions never become read navigation.
   ```
 
-- [ ] Implement one authority and revision per superseding user action. Preserve
+- [x] Implement one authority and revision per superseding user action. Preserve
   backward seeks and raw positions. Suppress audio-position effects while an
   applicable seek is pending; failed/stale completions cannot start playback.
-- [ ] Manual browsing while listening suspends follow and retains audio authority;
+- [x] Manual browsing while listening suspends follow and retains audio authority;
   explicit Read/continue action changes authority. Return to narration resumes
   following the current actual audio position.
-- [ ] Run focused then complete pure Swift tests from README. Review/commit D02.
+- [x] Run focused then complete pure Swift tests from README. Review/commit D02.
 
 ## D03: Visible reader and real player
 
