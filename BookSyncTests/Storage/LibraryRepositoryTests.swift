@@ -1,0 +1,204 @@
+import Testing
+import Foundation
+import BookSyncCore
+import BookSyncAlignment
+@testable import BookSyncStorage
+
+@Suite struct LibraryRepositoryTests {
+    func root() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
+    func pair(_ repository: LibraryRepository) async throws -> LibraryRecord {
+        let stage = try await repository.beginImport()
+        try Data("book".utf8).write(to: stage.bookURL)
+        try Data("audio".utf8).write(to: stage.audioURL)
+        return try await repository.commitImport(stage.id, title: "Title", author: "Author", format: .m4b, duration: 20,
+            session: SessionSnapshot(mode: "reading", readerLocator: Data("locator".utf8), sourceAnchor: "a", audioTime: 4, canonicalSentence: "s", lastTrustedSentence: "s", resumeTime: 3, eventRevision: 7),
+            job: JobSnapshot(status: "paused", stage: "aligning", pipelineVersion: "v1", provider: "provider", checkpointIdentity: "checkpoint", completedWindows: 2, totalWindows: 4, elapsed: 10, errorCode: "paused"))
+    }
+    func map(_ record: LibraryRecord) throws -> (AlignmentProvenance, BookAnchorIndex, Data) {
+        let index = try BookAnchorIndex(sentences: [AlignmentSentence(id: "s", chapter: "c", words: ["one", "two"])])
+        let provenance = try AlignmentProvenance(bookSHA256: record.book.sha256, audioSHA256: record.audio.sha256, sourceIndexSignature: "index", transcriptionSignature: "transcription", transcriptIdentity: String(repeating: "a", count: 64), audioDuration: 20)
+        let result = try AlignmentMap(provenance: provenance, index: index, sentences: [], spans: [])
+        return (provenance, index, try result.encoded())
+    }
+    @Test func importIsInvisibleUntilCommittedAndReopens() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let abandoned = try await repo.beginImport()
+        #expect(try await repo.list().books.isEmpty)
+        try await repo.cancelImport(abandoned.id)
+        let saved = try await pair(repo)
+        let reopened = try LibraryRepository(root: dir)
+        let loaded = try await reopened.load(saved.id)
+        #expect(loaded == saved)
+        #expect(loaded.session.eventRevision == 7)
+        #expect(loaded.job.checkpointIdentity == "checkpoint")
+        #expect(try await reopened.list().books.count == 1)
+    }
+    @Test func invalidImportIsNotVisible() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let stage = try await repo.beginImport()
+        try Data("book".utf8).write(to: stage.bookURL)
+        await #expect(throws: (any Error).self) {
+            try await repo.commitImport(stage.id, title: "x", author: nil, format: .mp3, duration: 3, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted", pipelineVersion: "1", provider: "p"))
+        }
+        #expect(try await repo.list().books.isEmpty)
+    }
+    @Test func staleUpdatesCannotOverwrite() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let original = try await pair(repo)
+        var first = original; first.title = "Changed"
+        _ = try await repo.update(first, expectedRevision: 0)
+        await #expect(throws: LibraryError.staleRevision) { try await repo.update(original, expectedRevision: 0) }
+        #expect(try await repo.load(original.id).title == "Changed")
+    }
+    @Test func mapsRequireActualUnchangedSourcesAndValidBytes() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo); let (p, index, data) = try map(r)
+        let published = try await repo.publishMap(data, id: r.id, expectedRevision: 0, expected: p, index: index)
+        _ = try await repo.loadMap(id: r.id, expected: p, index: index)
+        await repo.injectMapPointerFailure()
+        await #expect(throws: LibraryError.missingFile) { try await repo.publishMap(data, id: r.id, expectedRevision: published.revision, expected: p, index: index) }
+        #expect(try await repo.load(r.id).map == published.map)
+        _ = try await repo.loadMap(id: r.id, expected: p, index: index)
+        await #expect(throws: (any Error).self) { try await repo.publishMap(Data("bad".utf8), id: r.id, expectedRevision: published.revision, expected: p, index: index) }
+        _ = try await repo.loadMap(id: r.id, expected: p, index: index)
+        let urls = try await repo.sourceURLs(r.id); try Data("changed".utf8).write(to: urls.book)
+        await #expect(throws: LibraryError.incompatibleArtifact) { try await repo.loadMap(id: r.id, expected: p, index: index) }
+    }
+    @Test func sameLengthSourceMutationsInvalidateMapByFingerprint() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo); let (p, index, data) = try map(r)
+        _ = try await repo.publishMap(data, id: r.id, expectedRevision: 0, expected: p, index: index)
+        let urls = try await repo.sourceURLs(r.id)
+        try Data("boox".utf8).write(to: urls.book)
+        await #expect(throws: LibraryError.incompatibleArtifact) { try await repo.loadMap(id: r.id, expected: p, index: index) }
+        try Data("book".utf8).write(to: urls.book)
+        _ = try await repo.loadMap(id: r.id, expected: p, index: index)
+        try Data("audix".utf8).write(to: urls.audio)
+        await #expect(throws: LibraryError.incompatibleArtifact) { try await repo.loadMap(id: r.id, expected: p, index: index) }
+    }
+    @Test func reconciliationPreservesUnknownRecordsAndRemovesOrphans() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo); let stage = try await repo.beginImport()
+        let reopened = try LibraryRepository(root: dir)
+        let artifacts = dir.appendingPathComponent("Books/\(r.id.uuidString)/Artifacts")
+        try FileManager.default.createDirectory(at: artifacts, withIntermediateDirectories: true)
+        let orphan = artifacts.appendingPathComponent(UUID().uuidString + ".map"); try Data("orphan".utf8).write(to: orphan)
+        let interrupted = artifacts.deletingLastPathComponent().appendingPathComponent(".write-" + UUID().uuidString)
+        try Data("partial".utf8).write(to: interrupted)
+        let unknownWrite = artifacts.deletingLastPathComponent().appendingPathComponent(".write-other")
+        try Data("other".utf8).write(to: unknownWrite)
+        let unknownID = UUID(); let unknown = dir.appendingPathComponent("Books/\(unknownID.uuidString)")
+        try FileManager.default.createDirectory(at: unknown, withIntermediateDirectories: true)
+        try Data("{\"schema\":2}".utf8).write(to: unknown.appendingPathComponent("record.json"))
+        try Data("source".utf8).write(to: unknown.appendingPathComponent("book.epub"))
+        let issues = try await reopened.reconcile()
+        #expect(issues.contains(LibraryIssue(id: unknownID, code: .unsupportedSchema)))
+        #expect(!FileManager.default.fileExists(atPath: stage.bookURL.deletingLastPathComponent().path))
+        #expect(!FileManager.default.fileExists(atPath: orphan.path))
+        #expect(!FileManager.default.fileExists(atPath: interrupted.path))
+        #expect(FileManager.default.fileExists(atPath: unknownWrite.path))
+        #expect(FileManager.default.fileExists(atPath: unknown.appendingPathComponent("book.epub").path))
+    }
+    @Test func symlinkedStagingSourceIsRejected() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let stage = try await repo.beginImport()
+        try FileManager.default.createSymbolicLink(at: stage.bookURL, withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
+        try Data("audio".utf8).write(to: stage.audioURL)
+        await #expect(throws: LibraryError.unsafePath) {
+            try await repo.commitImport(stage.id, title: "x", author: nil, format: .mp3, duration: 3, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted", pipelineVersion: "1", provider: "p"))
+        }
+    }
+    @Test func cancellationBeforePublicationLeavesNoVisibleEntry() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let stage = try await repo.beginImport()
+        try Data("book".utf8).write(to: stage.bookURL); try Data("audio".utf8).write(to: stage.audioURL)
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await repo.commitImport(stage.id, title: "x", author: nil, format: .mp3, duration: 3, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted", pipelineVersion: "1", provider: "p"))
+        }
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try await repo.list().books.isEmpty)
+    }
+    @Test func corruptOrMissingMapAndRecordNeverReturnAUsableMap() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo); let (p, index, data) = try map(r)
+        let published = try await repo.publishMap(data, id: r.id, expectedRevision: 0, expected: p, index: index)
+        let mapFile = dir.appendingPathComponent("Books/\(r.id.uuidString)/Artifacts/\(try #require(published.map).generation.uuidString).map")
+        try Data("corrupt".utf8).write(to: mapFile)
+        await #expect(throws: (any Error).self) { try await repo.loadMap(id: r.id, expected: p, index: index) }
+        try FileManager.default.removeItem(at: mapFile)
+        await #expect(throws: (any Error).self) { try await repo.loadMap(id: r.id, expected: p, index: index) }
+        let recordFile = dir.appendingPathComponent("Books/\(r.id.uuidString)/record.json")
+        try Data("invalid".utf8).write(to: recordFile)
+        #expect(try await repo.list().issues.contains(LibraryIssue(id: r.id, code: .invalidRecord)))
+        try FileManager.default.removeItem(at: recordFile)
+        #expect(try await repo.list().issues.contains(LibraryIssue(id: r.id, code: .invalidRecord)))
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Books/\(r.id.uuidString)/book.epub").path))
+    }
+    @Test func incompatibleProvenanceIsRejected() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo); let (p, index, data) = try map(r)
+        _ = try await repo.publishMap(data, id: r.id, expectedRevision: 0, expected: p, index: index)
+        let incompatible = try AlignmentProvenance(bookSHA256: r.book.sha256, audioSHA256: r.audio.sha256, sourceIndexSignature: "other", transcriptionSignature: "transcription", transcriptIdentity: String(repeating: "a", count: 64), audioDuration: 20)
+        await #expect(throws: LibraryError.incompatibleArtifact) { try await repo.loadMap(id: r.id, expected: incompatible, index: index) }
+    }
+
+    @Test func queuedAndInterruptedJobsSurviveReopen() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); var saved = try await pair(repo)
+        for status in ["queued", "interrupted"] {
+            saved.job.status = status
+            saved = try await repo.update(saved, expectedRevision: saved.revision)
+            let reopened = try LibraryRepository(root: dir)
+            #expect(try await reopened.load(saved.id).job.status == status)
+        }
+    }
+    @Test func rejectsUnknownModesAndJobStatuses() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo)
+        var invalid = r; invalid.session.mode = "unknown"
+        await #expect(throws: LibraryError.invalidRecord) { try await repo.update(invalid, expectedRevision: 0) }
+        invalid = r; invalid.job.status = "unknown"
+        await #expect(throws: LibraryError.invalidRecord) { try await repo.update(invalid, expectedRevision: 0) }
+    }
+    @Test func reconcileReportsMissingSourcesAndMapAndKeepsActiveImports() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let r = try await pair(repo); let (p, index, data) = try map(r)
+        let published = try await repo.publishMap(data, id: r.id, expectedRevision: 0, expected: p, index: index)
+        let stage = try await repo.beginImport()
+        let unknown = dir.appendingPathComponent("Staging/unknown")
+        try FileManager.default.createDirectory(at: unknown, withIntermediateDirectories: true)
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("Books/\(r.id.uuidString)/audio"))
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("Books/\(r.id.uuidString)/Artifacts/\(try #require(published.map).generation.uuidString).map"))
+        let issues = try await repo.reconcile()
+        #expect(issues.contains(LibraryIssue(id: r.id, code: .missingSource)))
+        #expect(issues.contains(LibraryIssue(id: r.id, code: .missingMap)))
+        #expect(FileManager.default.fileExists(atPath: stage.bookURL.deletingLastPathComponent().path))
+        #expect(FileManager.default.fileExists(atPath: unknown.path))
+        #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("Books/\(r.id.uuidString)/book.epub").path))
+    }
+
+    #if os(iOS)
+    @Test func backupAndProtectionPoliciesApplyBeforePublication() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let stage = try await repo.beginImport()
+        let stagingValues = try stage.bookURL.deletingLastPathComponent().resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(stagingValues.isExcludedFromBackup == true)
+        try Data("book".utf8).write(to: stage.bookURL); try Data("audio".utf8).write(to: stage.audioURL)
+        let saved = try await repo.commitImport(stage.id, title: "x", author: nil, format: .mp3, duration: 3, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted", pipelineVersion: "1", provider: "p"))
+        let urls = try await repo.sourceURLs(saved.id)
+        let values = try urls.book.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == false)
+        let attributes = try FileManager.default.attributesOfItem(atPath: urls.book.path)
+        #if targetEnvironment(simulator)
+        if let protection = attributes[.protectionKey] as? FileProtectionType {
+            #expect(protection == .completeUntilFirstUserAuthentication)
+        }
+        #else
+        #expect(attributes[.protectionKey] as? FileProtectionType == .completeUntilFirstUserAuthentication)
+        #endif
+    }
+    #endif
+
+}

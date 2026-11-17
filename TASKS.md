@@ -19,8 +19,8 @@ unaccepted after incomplete generated verification. T04Q and its controller work
 are parked. **D01–D03 deliver the owner-approved experimental one-book demo.**
 Measured phone latency and gesture/route checks remain pending; general file
 import and a persistent library are not implemented.
-**D04 native long-book check passes on the phone.** Next: T05 durable storage,
-then the owner-approved experimental import/preparation/library workflow.
+**D04 native long-book check and T05 durable storage pass.** Next: T06 validated
+Files import and its UI, then experimental preparation/library workflow.
 This changes development ordering,
 not the full feasibility or accuracy acceptance targets.
 The full feasibility route remains unaccepted. See Git history
@@ -38,7 +38,9 @@ connects existing components before the full feasibility gate; the main producti
 milestones retain that gate.
 
 **Candidate stack:** Swift, SwiftUI, Readium Swift Toolkit, AVFoundation,
-SpeechAnalyzer/SpeechTranscriber, SwiftData, and versioned local artifact files.
+SpeechAnalyzer/SpeechTranscriber, atomic Codable library records, and versioned
+local artifact files (T05's implementation choice replaces the initial SwiftData
+candidate).
 Versions and exact interfaces are established in T01–T04, not assumed tested here.
 
 ## Tracking rules
@@ -1270,21 +1272,34 @@ the parked Python controller investigation is required by this sequence.
 
 ## Milestone 1 — Own the files and persisted state
 
-- [ ] **T05 — Implement durable library and artifact storage**
+- [x] **T05 — Implement durable library and artifact storage**
   - Depends on: D04 for owner-approved experimental development; an accepted
     feasible route is still required for full product acceptance. Historical
     T04–T04Q route prerequisites are not waived as acceptance evidence.
     Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
-  - [ ] Define persisted pair/job/session models, versioned artifact manifests,
+  - [x] Define persisted pair/job/session models, versioned artifact manifests,
     relative paths, fingerprints, source/map compatibility checks, and backup policy.
-  - [ ] Implement transactional small-record updates and atomic artifact writes with
+  - [x] Implement transactional small-record updates and atomic artifact writes with
     incomplete-write recovery; distinguish durable outputs from scratch/cache data.
-  - [ ] Add schema-version migration/invalidation behavior and startup reconciliation
+  - [x] Add schema-version migration/invalidation behavior and startup reconciliation
     for missing files, interrupted writes, and orphan staging.
   - Acceptance: relaunch/injected-write-failure tests preserve valid state; changed
     source hashes or incompatible versions cannot return a stale alignment map.
+  - Implementation plan: [durable local library](docs/plans/2026-11-16-durable-library.md).
+  - Verification:13 focused/196 full SwiftPM tests pass. Final signed physical
+    iPhone15Pro/iOS27.2.1 hosted storage suite14 passed,0 failures/skips and0
+    compiler/runtime warnings. Actual file-protection and backup attributes pass;
+    locked playback/OS backup contents are not established. Reopen, stale writes,
+    failed map replacement, same-length source fingerprint changes, corrupted/
+    incompatible artifacts, orphan recovery and symlink rejection are covered.
+    Version1 is supported; unknown versions are preserved/rejected. Independent
+    exact review approves with no material findings; the recommended additional
+    fingerprint regression and evidence/status changes receive final follow-up.
+    Atomicity covers process relaunch, not an explicit power-loss guarantee.
+    No picker/UI/job runner/private-media processing in this task.
+    [Report](docs/reports/t05-durable-library.md).
 
 - [ ] **T06 — Implement validated two-file import**
   - Depends on: T05. Covers: R01, R09; A01.

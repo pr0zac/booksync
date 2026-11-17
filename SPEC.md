@@ -470,9 +470,13 @@ supports it. Progress can move backward; it is not the maximum ever reached.
 Use SwiftUI for the library/import/player UI, Readium Swift Toolkit as the
 candidate EPUB parser/navigator, AVFoundation for playback and bounded decoding,
 and Apple's SpeechAnalyzer/SpeechTranscriber as the first transcription candidate.
-Persist small library/progress/job records using SwiftData; use versioned local
-files for large sentence indexes, transcripts, and maps. T01–T04 must validate
-these choices before the rest of the architecture is treated as established.
+T05's initial storage implementation uses one versioned atomic Codable record
+per pair behind a serial `LibraryRepository`, with separate persistent original
+media and versioned index/transcript/map files. This is an implementation choice
+for the small personal library, replacing the initial unvalidated SwiftData
+candidate; SwiftData can remain a later repository implementation if needed.
+The storage/recovery checks validate this choice independently of alignment
+accuracy. [Durable library plan](docs/plans/2026-11-16-durable-library.md).
 
 Readium offers publication parsing, locators, and navigator tools rather than a
 complete app. Its locator and decoration facilities are candidates for durable

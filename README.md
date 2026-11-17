@@ -22,8 +22,11 @@ gate. See the [implementation plan](docs/plans/2026-11-16-one-book-demo.md).
 The native long-book check also passes on iPhone15Pro/iOS27.2.1: full source and
 matching indexing, exact reading navigation and audio seek/playback. The measured
 app/test-host peak is404.20MiB; this is not full-book transcription or alignment
-acceptance. Next is the experimental durable storage/import/preparation/library
-workflow. See the [large-book report](docs/reports/d04-large-book-compatibility.md).
+acceptance. Durable library storage is now verified with13 focused/196 full Mac
+tests and14 physical iPhone tests. The next step is the actual Files import UI,
+followed by experimental preparation/library flow. See the
+[large-book report](docs/reports/d04-large-book-compatibility.md) and
+[storage contract](docs/reports/t05-durable-library.md).
 
 T03 verified local English transcription on the phone: MP3/M4B samples, bounded
 windows, durable checkpoints, native cancellation, an eight-hour thermal-pause/

@@ -5,6 +5,12 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+        E05000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Storage/LibraryRepositoryTests.swift"; sourceTree = SOURCE_ROOT; };
+        E05000000000000000000002 = { isa = PBXBuildFile; fileRef = E05000000000000000000001; };
+        E05000000000000000000003 = { isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncStorage; };
+        E05000000000000000000004 = { isa = PBXBuildFile; productRef = E05000000000000000000003; };
+        E05000000000000000000005 = { isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncStorage; };
+        E05000000000000000000006 = { isa = PBXBuildFile; productRef = E05000000000000000000005; };
         D04000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Demo/LargeBookCompatibilityTests.swift"; sourceTree = SOURCE_ROOT; };
         D04000000000000000000002 = { isa = PBXBuildFile; fileRef = D04000000000000000000001; };
         D03000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Demo/OneBookDemo.swift"; sourceTree = SOURCE_ROOT; };
@@ -205,6 +211,7 @@
 			"buildConfigurationList" = "000000000000000000000048";
 			"packageProductDependencies" = (
 				"F1E181513FE14828B258C455",
+                E05000000000000000000005,
 				"000000000000000000000009",
 				"FC0000000000000000000003",
 				"FB0000000000000000000002",
@@ -455,6 +462,7 @@
 				"365449629F0A0B71EF4324C1",
 				"CD1BA85C95984AA0A2CFA6B3",
                 D02000000000000000000002,
+                E05000000000000000000002,
                 D01000000000000000000002,
                 D04000000000000000000002,
 				"000000000000000000000016",
@@ -516,6 +524,7 @@
 			"buildActionMask" = "2147483647";
 			"files" = (
 				"55CEFBBFB8394193B80F9446",
+                E05000000000000000000006,
 				"000000000000000000000022",
 				"FC0000000000000000000004",
 				"FB0000000000000000000003",
@@ -751,6 +760,7 @@
 			"buildActionMask" = "2147483647";
 			"files" = (
 				"28178F86E3594A6D8ADBE0F6",
+                E05000000000000000000004,
 				"00000000000000000000001E",
 				"00000000000000000000001F",
 				"000000000000000000000020",
@@ -772,6 +782,7 @@
 			"buildConfigurationList" = "000000000000000000000047";
 			"packageProductDependencies" = (
 				"D1451FA5380A4E909822502E",
+                E05000000000000000000003,
 				"000000000000000000000008",
 				"00000000000000000000000A",
 				"00000000000000000000000B",
