@@ -5,6 +5,8 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+        D04000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Demo/LargeBookCompatibilityTests.swift"; sourceTree = SOURCE_ROOT; };
+        D04000000000000000000002 = { isa = PBXBuildFile; fileRef = D04000000000000000000001; };
         D03000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Demo/OneBookDemo.swift"; sourceTree = SOURCE_ROOT; };
         D03000000000000000000002 = { isa = PBXBuildFile; fileRef = D03000000000000000000001; };
         D02000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Alignment/SyncProgressTests.swift"; sourceTree = SOURCE_ROOT; };
@@ -454,6 +456,7 @@
 				"CD1BA85C95984AA0A2CFA6B3",
                 D02000000000000000000002,
                 D01000000000000000000002,
+                D04000000000000000000002,
 				"000000000000000000000016",
 				"FC0000000000000000000008",
 				"FC000000000000000000000A",
@@ -549,6 +552,7 @@
 				"31092A361892436BA0903FED",
                 D02000000000000000000001,
                 D01000000000000000000001,
+                D04000000000000000000001,
                 D01000000000000000000003,
                 D03000000000000000000001,
 				"298A8FE772B643A5B4E4793C",

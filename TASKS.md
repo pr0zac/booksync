@@ -19,6 +19,10 @@ unaccepted after incomplete generated verification. T04Q and its controller work
 are parked. **D01–D03 deliver the owner-approved experimental one-book demo.**
 Measured phone latency and gesture/route checks remain pending; general file
 import and a persistent library are not implemented.
+**D04 native long-book check passes on the phone.** Next: T05 durable storage,
+then the owner-approved experimental import/preparation/library workflow.
+This changes development ordering,
+not the full feasibility or accuracy acceptance targets.
 The full feasibility route remains unaccepted. See Git history
 for separate detailed task commits.
 Product contract: [SPEC.md](SPEC.md).
@@ -153,6 +157,42 @@ Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
     newly selected reading page in a short phone trial. Full accuracy,
     gestures/routes/interruptions and measured latency remain unverified.
     [Report](docs/reports/d03-one-book-demo.md).
+
+## Next milestone — Native large-book check and experimental app workflow
+
+Owner-approved 2026-11-16. Check the supplied long private pair before building
+the full UI. After D04, T05–T08 may proceed experimentally before full route
+acceptance; complete long-book preparation follows the recoverable workflow.
+Existing task IDs and full acceptance targets remain unchanged. No return to
+the parked Python controller investigation is required by this sequence.
+
+- [x] **D04 — Check native large-book reading and audio capacity**
+  - Depends on: D03, the existing native reader/player and supplied private pair.
+  - Files: focused hosted compatibility test, project reference,
+    `docs/reports/d04-large-book-compatibility.md`, README and this status record.
+  - Open/index the full EPUB and build its native matching index. Exercise exact
+    source navigation across beginning/middle/end resources, and actual audio
+    playback/seeking at beginning/middle/end. Record per-stage wall time and
+    app-process peak resident memory with device/OS and measurement limits.
+  - Private input is explicitly opt-in and remains outside Git/logs; ordinary
+    generated-fixture coverage is enabled without private files. No full
+    transcription, map generation or new processing framework in this check.
+  - Acceptance: generated hosted check passes; record actual physical-phone
+    results or a precise capacity stop and next action, keeping simulator,
+    preparation, playback, correspondence and accuracy evidence distinct.
+    Independent review and separate detailed task commit required.
+  - Plan: [native large-book check](docs/plans/2026-11-16-large-book-check.md).
+  - Verification: iPhone15Pro/iOS27.2.1 build24B156 hosted suite2 passed,0
+    failed/skipped, including generated and actual private inputs. Complete source
+    open/index9.2073s, matching-index construction1.6452s;35,197 sentences,
+    418,276 tokens,230 indexed resources. Exact navigation3/3 and actual
+    seek/play advancement3/3 pass. Main app/test-host lifetime peak423,837,696B
+    (404.20MiB), excluding WebKit subprocesses. Twelve existing synchronous
+    audio-session runtime warnings remain disclosed; compiler warnings/errors0.
+    Independent exact review and cleanup follow-up approve the probe/privacy;
+    temporary opt-in is removed and prior absence verified. Full transcription,
+    alignment, accuracy and long-run capacity remain untested by this check.
+    [Report](docs/reports/d04-large-book-compatibility.md).
 
 ## Milestone 0 — Establish feasibility
 
@@ -1231,7 +1271,10 @@ Implementation plan: [one-book demo](docs/plans/2026-11-16-one-book-demo.md).
 ## Milestone 1 — Own the files and persisted state
 
 - [ ] **T05 — Implement durable library and artifact storage**
-  - Depends on: T04–T04Q with an accepted feasible route. Covers: R01, R02, R08.
+  - Depends on: D04 for owner-approved experimental development; an accepted
+    feasible route is still required for full product acceptance. Historical
+    T04–T04Q route prerequisites are not waived as acceptance evidence.
+    Covers: R01, R02, R08.
   - Planned files: `BookSync/Library/`, `BookSync/Storage/`,
     `BookSyncTests/Storage/`, `docs/decisions/storage.md`.
   - [ ] Define persisted pair/job/session models, versioned artifact manifests,

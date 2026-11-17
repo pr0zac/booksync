@@ -19,6 +19,12 @@ is parked. This development demo
 does not establish the full multi-book accuracy or physical-device acceptance
 gate. See the [implementation plan](docs/plans/2026-11-16-one-book-demo.md).
 
+The native long-book check also passes on iPhone15Pro/iOS27.2.1: full source and
+matching indexing, exact reading navigation and audio seek/playback. The measured
+app/test-host peak is404.20MiB; this is not full-book transcription or alignment
+acceptance. Next is the experimental durable storage/import/preparation/library
+workflow. See the [large-book report](docs/reports/d04-large-book-compatibility.md).
+
 T03 verified local English transcription on the phone: MP3/M4B samples, bounded
 windows, durable checkpoints, native cancellation, an eight-hour thermal-pause/
 resume run, and a fresh Airplane Mode sample. The DEBUG-only benchmark lab is
@@ -146,6 +152,42 @@ switching are tested separately from correspondence accuracy; the full feasibili
 targets remain unmet. The owner confirmed basic phone playback, advancing
 highlighting and both reading/listening switches. Measured visible latency and
 gesture/route checks are tracked in the [D03 report](docs/reports/d03-one-book-demo.md).
+
+## Native large-book compatibility check
+
+The next development check opens/indexes a supplied long EPUB, builds its full
+native matching index, navigates exact source ranges, and plays/seeks the local
+audiobook. It performs no transcription or alignment. Private inputs are never
+bundled or committed; ordinary generated-fixture coverage runs without them.
+
+The explicit phone opt-in is at `Documents/LargeBookCheckPlan.json`:
+
+```json
+{"schemaVersion":1,"runPrivateLargeBook":true,"removePlanAfterRun":true}
+```
+
+Stage the chosen pair in app-owned
+`Library/Application Support/LargeBookCheck/Book.epub` and `Audio.mp3`, preserving
+any existing check files/plan. `removePlanAfterRun` consumes this one-shot opt-in;
+omit it when an existing plan must be preserved. The private check emits only
+numeric results in `Documents/LargeBookCheckReport.json` and does not export book
+text, audio or screenshots. Restore any prior plan after the run.
+
+```sh
+xcodebuild -quiet -jobs 2 test -configuration Debug \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination "platform=iOS,id=$BOOKSYNC_XCODE_DEVICE_ID" \
+  -derivedDataPath DerivedData/D03-Phone \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -parallel-testing-enabled NO \
+  -only-testing:BookSyncTests/LargeBookCompatibilityTests \
+  -resultBundlePath LocalReports/LargeBookCheck/Phone-1.xcresult
+```
+
+Use a fresh result-bundle path for a later run. With no opt-in, the private case
+is skipped; simulator/generated results do not establish physical large-book
+capacity. See the [D04 report](docs/reports/d04-large-book-compatibility.md) for
+actual status and measurement limits.
 
 ## Prepare the experimental Alice pair
 

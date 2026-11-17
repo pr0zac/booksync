@@ -29,6 +29,7 @@ format. Equal percentages through the files are not sufficient for alignment.
 | Initial preparation | Prepare the full pair before synchronized use; measure the actual wait before optimizing it. |
 | Inputs | One EPUB plus one MP3 or M4B selected from the phone's file system. |
 | Immediate development priority | One-book experimental reading/listening demonstration using Alice and its completed transcription; approved 2026-11-16. Park the benchmark/controller detour. |
+| Next development sequence | After the working Alice demo, check the supplied long private book on the native phone reader/player; then build durable storage, import, preparation and their UI as an experimental app, followed by full long-book preparation and reader/player improvements. Approved 2026-11-16; full accuracy acceptance remains separate. |
 
 ### Proposed defaults for this initial spec
 
@@ -592,6 +593,23 @@ and a pure progress coordinator. Full library/import/persistence polish, remote
 controls and larger-book optimization remain later backlog work. Preserve the
 unfinished feasibility evidence without making its test framework a prerequisite
 for this demonstration.
+
+#### Approved experimental app workflow after the demonstration
+
+After confirming Alice playback, highlighting and both switches on the phone,
+the owner approved checking the supplied long private pair first, then building
+durable storage, two-file import, recoverable preparation and the library/UI
+workflow. Full long-book preparation follows that recovery-capable workflow;
+reader/player improvements follow. T05–T08 may proceed experimentally before the
+full feasibility gate. Keep alignment labelled experimental and gaps explicit.
+Do not interpret this sequencing exception as accuracy or production acceptance.
+
+The initial long-book check covers complete native source/matching indexing,
+reader navigation and audio playback/seeking, with numeric time/memory evidence.
+It does not transcribe the whole audiobook, establish correspondence, or replace
+the later physical long-run/accuracy/latency checks. Private media and source text
+remain local and excluded from Git/logs. See the
+[large-book check plan](docs/plans/2026-11-16-large-book-check.md).
 
 #### Full feasibility gate (unchanged)
 
