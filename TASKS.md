@@ -17,10 +17,11 @@ the reviewed diagnostic reaches plan inventory construction. T04P completes the
 reviewed representation assessment; its transient-lifetime candidate remains
 unaccepted after incomplete generated verification. T04Q and its controller work
 are parked. **D01–D03 deliver the owner-approved experimental one-book demo.**
-Measured phone latency and gesture/route checks remain pending; general file
-import and a persistent library are not implemented.
-**D04 native long-book check and T05 durable storage pass.** Next: T06 validated
-Files import and its UI, then experimental preparation/library workflow.
+Measured phone latency and gesture/route checks remain pending.
+**D04 native long-book check, T05 durable storage and T06 validated Files import
+pass.** The owner confirms iCloud/local import and relaunch; a native persistent
+library/review shell is implemented. Next: T07 recoverable preparation, then
+full T08 library/status/details. T06A EPUB compatibility is deferred.
 This changes development ordering,
 not the full feasibility or accuracy acceptance targets.
 The full feasibility route remains unaccepted. See Git history
@@ -1301,18 +1302,45 @@ the parked Python controller investigation is required by this sequence.
     No picker/UI/job runner/private-media processing in this task.
     [Report](docs/reports/t05-durable-library.md).
 
-- [ ] **T06 — Implement validated two-file import**
+- [x] **T06 — Implement validated two-file import**
   - Depends on: T05. Covers: R01, R09; A01.
   - Planned files: `BookSync/Import/`, `BookSync/Features/Import/`,
     `BookSyncTests/Import/`.
-  - [ ] Add system picker/review flow, copy progress, metadata display, display-title
+  - [x] Add system picker/review flow, copy progress, metadata display, display-title
     editing, streaming fingerprints, and identical-pair detection.
-  - [ ] Validate container/decodability, encrypted/protected or fixed-layout content,
+  - [x] Validate container/decodability, encrypted/protected or fixed-layout content,
     available space, safe EPUB extraction, and publication-local resources.
-  - [ ] Commit only after both files validate; release security-scoped access and
+  - [x] Commit only after both files validate; release security-scoped access and
     clean staged copies on cancellation, provider failure, low space, or relaunch.
   - Acceptance: local Files and a provider-backed file import succeed on device;
     simulated failures leave no usable partial pair. Originals remain byte-identical.
+  - Plan: [file import and initial library UI](docs/plans/2026-11-16-import-ui.md).
+    The minimal imported-book list/review shell belongs to this task so imports
+    are visible; T08 retains full preparation/status/details acceptance.
+  - Verification: reviewed code/fixes pass9 hosted tests/11 parameter runs on
+    simulator and iPhone15Pro/iOS27.2.1, with zero failures/skips/runtime/compiler
+    warnings. Focused storage14/full SwiftPM197 pass. Owner confirms iCloud Drive
+    Review/Add, persistence after forced relaunch, and On My iPhone selection/
+    validation/Open Existing. Stored fingerprints match both supplied originals;
+    final device listings show1 pair and0 staging entries. Independent code/fix
+    review approves; final acceptance/status is included in pre-commit review.
+    Full preparation/accessibility/locked operation remain later tasks. The
+    separately supplied Apple Books-readable EPUB rejection is deferred to T06A.
+    [Report](docs/reports/t06-file-import.md).
+
+- [ ] **T06A — Investigate compatibility with reader-tolerated EPUB variants**
+  - Depends on: T06. Owner-requested follow-up2026-11-17; deferred without gating
+    T07. Covers: R01; A01 compatibility improvement.
+  - The owner reports Genefather opens in Apple Books/other readers, while the
+    supplied local copy lacks ZIP directory/end records and strict validators
+    reject it. Compare byte-identical inputs before drawing a format conclusion.
+  - Identify the native rejection and investigate bounded compatible loading or
+    recovery with a generated regression. Keep private books outside fixtures/
+    logs, originals unchanged, and existing archive/resource/security limits.
+    Do not equate an opening failure with DRM or silently repair selected files.
+  - Acceptance: supported recovery passes native import and source-mapping checks
+    on the original case plus a generated regression, or document the precise
+    remaining blocker and next action. Independent review/separate commit required.
 
 - [ ] **T07 — Implement preparation orchestration and recovery**
   - Depends on: T05, T06. Covers: R02, R05, R08; A02, A11.

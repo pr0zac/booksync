@@ -5,6 +5,14 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+        A06000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Import/ImportServiceTests.swift"; sourceTree = SOURCE_ROOT; };
+        A06000000000000000000002 = { isa = PBXBuildFile; fileRef = A06000000000000000000001; };
+        A06000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Import/ImportService.swift"; sourceTree = SOURCE_ROOT; };
+        A06000000000000000000004 = { isa = PBXBuildFile; fileRef = A06000000000000000000003; };
+        A06000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Import/ImportView.swift"; sourceTree = SOURCE_ROOT; };
+        A06000000000000000000006 = { isa = PBXBuildFile; fileRef = A06000000000000000000005; };
+        A06000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Library/LibraryView.swift"; sourceTree = SOURCE_ROOT; };
+        A06000000000000000000008 = { isa = PBXBuildFile; fileRef = A06000000000000000000007; };
         E05000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Storage/LibraryRepositoryTests.swift"; sourceTree = SOURCE_ROOT; };
         E05000000000000000000002 = { isa = PBXBuildFile; fileRef = E05000000000000000000001; };
         E05000000000000000000003 = { isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncStorage; };
@@ -463,6 +471,7 @@
 				"CD1BA85C95984AA0A2CFA6B3",
                 D02000000000000000000002,
                 E05000000000000000000002,
+                A06000000000000000000002,
                 D01000000000000000000002,
                 D04000000000000000000002,
 				"000000000000000000000016",
@@ -564,6 +573,10 @@
                 D04000000000000000000001,
                 D01000000000000000000003,
                 D03000000000000000000001,
+                A06000000000000000000003,
+                A06000000000000000000005,
+                A06000000000000000000007,
+                A06000000000000000000001,
 				"298A8FE772B643A5B4E4793C",
 				"000000000000000000000001",
 				"000000000000000000000002",
@@ -709,6 +722,9 @@
 				"12ED04DBADAC418983F670B2",
                 D01000000000000000000004,
                 D03000000000000000000002,
+                A06000000000000000000004,
+                A06000000000000000000006,
+                A06000000000000000000008,
 				"000000000000000000000014",
 				"000000000000000000000015",
 				"FC0000000000000000000006",

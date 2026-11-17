@@ -117,9 +117,10 @@ public actor LibraryRepository {
         return ImportStaging(id: id, bookURL: dir.appendingPathComponent("book.epub"), audioURL: dir.appendingPathComponent("audio"))
     }
     public func cancelImport(_ id: UUID) throws { try fm.removeItem(at: path("Staging", id.uuidString)); activeImports.remove(id) }
-    public func commitImport(_ id: UUID, title: String, author: String?, format: AudioFormat, duration: Double, session: SessionSnapshot, job: JobSnapshot) throws -> LibraryRecord {
+    public func commitImport(_ id: UUID, title: String, author: String?, format: AudioFormat, duration: Double, session: SessionSnapshot, job: JobSnapshot, expectedBook: SourceFile? = nil, expectedAudio: SourceFile? = nil) throws -> LibraryRecord {
         let dir = try path("Staging", id.uuidString), bookURL = try path("Staging", id.uuidString, "book.epub"), audioURL = try path("Staging", id.uuidString, "audio")
         let book = try source(bookURL), audio = try source(audioURL), now = Date()
+        guard (expectedBook == nil || expectedBook == book), (expectedAudio == nil || expectedAudio == audio) else { throw LibraryError.incompatibleArtifact }
         let r = LibraryRecord(schema: 1, id: id, revision: 0, title: title, author: author, audioFormat: format, duration: duration, book: book, audio: audio, createdAt: now, updatedAt: now, session: session, job: job, map: nil)
         try Self.policy(bookURL, excluded: false); try Self.policy(audioURL, excluded: false)
         try write(r, to: dir.appendingPathComponent("record.json")); try Self.policy(dir, excluded: false)

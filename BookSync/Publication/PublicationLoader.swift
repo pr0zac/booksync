@@ -5,8 +5,7 @@ import Foundation
 @preconcurrency import ReadiumStreamer
 
 extension PublicationSession {
-    /// External file grants and transactional import belong to T06. The current
-    /// app exposes no file-opening UI; T02 invokes this with bundled fixtures.
+    /// Opens an app-owned EPUB after import or a bundled test fixture.
     static func open(file url: URL) async throws -> PublicationSession {
         guard url.isFileURL, let file = FileURL(url: url),
               let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,

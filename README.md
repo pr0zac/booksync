@@ -3,12 +3,12 @@
 A personal-use iPhone app for pairing an EPUB with its unabridged English MP3/M4B
 audiobook and keeping reading/listening progress synchronized at sentence level.
 
-**Current state:** D01/D02 provide a validated prepared-pair loader and pure
-progress coordinator. The DEBUG app now includes an experimental Alice
-reader/player demo with actual audio playback, sentence
-highlighting and Read/Listen switching. General file import, a persistent library
-and production acceptance remain later tasks. T01's native setup and T02's source
-locations were verified on simulator and phone; current evidence is in TASKS.md.
+**Current state:** Native Files import and the durable local library are verified
+on the iPhone. Select an EPUB plus MP3/M4B, review metadata, then add the pair as
+**Not prepared**. Foreground preparation/resume is the next milestone. The DEBUG
+Alice demo already provides actual playback, sentence highlighting and Read/Listen
+switching. Full synchronization accuracy/production acceptance remain separate;
+see TASKS.md for evidence and known compatibility follow-ups.
 
 **Completed development milestone:** D01–D03 connect Alice's saved transcription,
 the EPUB navigator and Swift alignment pipeline to actual playback and progress
@@ -23,8 +23,9 @@ The native long-book check also passes on iPhone15Pro/iOS27.2.1: full source and
 matching indexing, exact reading navigation and audio seek/playback. The measured
 app/test-host peak is404.20MiB; this is not full-book transcription or alignment
 acceptance. Durable library storage is now verified with13 focused/196 full Mac
-tests and14 physical iPhone tests. The next step is the actual Files import UI,
-followed by experimental preparation/library flow. See the
+tests and14 physical iPhone tests. File import additionally passes9 service tests
+(11 parameter runs) on simulator and phone, actual iCloud/local Files selection,
+duplicate handling and relaunch. The next step is recoverable preparation. See the
 [large-book report](docs/reports/d04-large-book-compatibility.md) and
 [storage contract](docs/reports/t05-durable-library.md).
 
@@ -42,8 +43,8 @@ Brief internal pauses can now be represented separately from original word
 timing in experimental maps. T04B's acoustic boundary prototype improves Oz to
 the coverage target, while Alice and Pride still fall short. Contextual sentence
 association and intervals have been investigated; no synchronized product route is
-accepted. The main app milestones
-remain gated. See
+accepted. Full route acceptance remains gated; the owner approved experimental native
+import/preparation/library development before that gate. See
 [alignment-feasibility.md](docs/reports/alignment-feasibility.md),
 [local-timing-alternative.md](docs/decisions/local-timing-alternative.md),
 [acoustic-boundaries.md](docs/decisions/acoustic-boundaries.md),
@@ -121,6 +122,20 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 xcodebuild -version
 xcodebuild -showsdks
 ```
+
+## Add a book pair (T06 development build)
+
+The import/library UI is verified on the phone. Choose
+**Add Book**, select the EPUB, then an MP3 or M4B through Files. **Continue** copies
+and checks the files; review the title/author, filenames, duration and format,
+then choose **Add to library**. Imported books appear as **Not prepared**.
+Identical files offer opening the existing entry. Cancel/Close discards an
+uncommitted copy; the selected originals remain unchanged.
+
+This step does not run transcription. Recoverable preparation and the complete
+reader/player/library flow remain subsequent work. Actual local/provider Files
+checks pass for iCloud Drive and On My iPhone, including forced relaunch and
+Open Existing; see the [T06 report](docs/reports/t06-file-import.md).
 
 ## Use the Debug Alice demo
 

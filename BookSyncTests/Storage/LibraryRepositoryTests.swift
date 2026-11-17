@@ -43,6 +43,23 @@ import BookSyncAlignment
         }
         #expect(try await repo.list().books.isEmpty)
     }
+    @Test(arguments: [true, false])
+    func commitRejectsSameLengthChangedStaging(bookChanged: Bool) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir), stage = try await repo.beginImport()
+        try Data("book".utf8).write(to: stage.bookURL)
+        try Data("audio".utf8).write(to: stage.audioURL)
+        let book = SourceFile(byteCount: 4, sha256: try FileFingerprint.sha256(stage.bookURL))
+        let audio = SourceFile(byteCount: 5, sha256: try FileFingerprint.sha256(stage.audioURL))
+        try (bookChanged ? Data("boox".utf8) : Data("audix".utf8)).write(to: bookChanged ? stage.bookURL : stage.audioURL)
+        await #expect(throws: LibraryError.incompatibleArtifact) {
+            try await repo.commitImport(stage.id, title: "Title", author: nil, format: .mp3, duration: 1,
+                session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted"),
+                expectedBook: book, expectedAudio: audio)
+        }
+        #expect(try await repo.list().books.isEmpty)
+        try await repo.cancelImport(stage.id)
+    }
     @Test func staleUpdatesCannotOverwrite() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let repo = try LibraryRepository(root: dir); let original = try await pair(repo)

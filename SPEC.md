@@ -92,6 +92,10 @@ Requirement IDs are referenced by the backlog and acceptance checks.
 - Check content/container and decodability, not extensions alone. Detect protected
   or unsupported content as far as the platform allows and give an actionable
   error. Do not claim a pair matches based on its title.
+  A generic opening failure must not be treated as proof of DRM. Investigate
+  supplied files that other readers can open as compatibility cases; any
+  recovery must preserve originals and existing archive/resource/security limits
+  (the owner's Genefather case is deferred as T06A).
 - Commit the pair after both copies validate. Clean abandoned import staging on
   failure or next launch. Never overwrite or delete the selected original files.
 - Fingerprint source bytes while importing. Reimporting an identical pair offers
