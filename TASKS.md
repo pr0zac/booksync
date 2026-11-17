@@ -196,6 +196,31 @@ the parked Python controller investigation is required by this sequence.
     alignment, accuracy and long-run capacity remain untested by this check.
     [Report](docs/reports/d04-large-book-compatibility.md).
 
+- [x] **D05 — Assess native long-book preparation capacity on the Mac**
+  - Depends on: D04/native components and owner’s explicit phone-away priority.
+    T06 actual Files-picker checks remain pending in the main checkout.
+  - Measure actual source snapshot/index encoding, size/decode limits, memory and
+    bounded original-audio decoding on the supplied private pair. Use current
+    native Swift code; keep private artifacts ignored and numeric diagnostics.
+  - Implement only a reproduced, bounded compatibility-preserving fix, with
+    generated regression tests and before/after component measurements. Do not
+    restart the old controller/proof work, fabricate speech, or run a full job
+    before its recovery prerequisites exist.
+  - Acceptance: reviewed measured Mac assessment or precise stop/next prerequisite,
+    separate simulator/phone/full-transcription/accuracy limits, tests appropriate
+    to any fix, and a separate detailed commit. Full product gate is unchanged.
+  - Plan: [native preparation capacity](docs/plans/2026-11-16-native-preparation-capacity.md).
+  - Verification: actual full source input reproduces the 64 MiB
+    guard failure (99,772,475 bytes). Separate compact matching input retains
+    every ordered ID/href/word and provenance field in 7,992,458 bytes. Mac
+    isolated decode/index peak falls from 646,660,096 to 108,625,920 bytes;
+    35,197 sentences/418,276 normalized tokens remain. Full native suite 202
+    tests pass; unsigned generic-iOS Debug build succeeds. Three bounded
+    original-audio samples pass. Actual compact CLI reaches missing real speech
+    manifest, not full alignment. Independent exact review passes spec and code
+    quality with no material findings. Phone/full-job/accuracy checks remain
+    separate. [Report](docs/reports/d05-native-preparation-capacity.md).
+
 ## Milestone 0 — Establish feasibility
 
 - [x] **T00 — Establish the initial planning baseline**

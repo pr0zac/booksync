@@ -419,6 +419,24 @@ python3 Scripts/prepare_source_index_views.py --help
 python3 -m unittest discover -s Scripts/tests -p test_source_index_views.py
 ```
 
+For matching-only input, export the separate compact format from the same
+ordered resource job. This preserves exact sentence IDs, hrefs and original
+words with book/source-index provenance, while leaving full rendering/source
+snapshots unchanged:
+
+```sh
+.build/debug/BookSyncSourceIndexLab matching LocalReports/resource-job.json \
+  LocalReports/matching-source-v1.json
+```
+
+The output path must be new. This mode exports no rendering-range proof; use the
+existing `index`/`verify` modes for the complete source snapshot and verification.
+`BookSyncAlignmentLab` and the app alignment benchmark accept this explicit
+format or a supported current legacy full snapshot within the unchanged 64 MiB
+source limit. Other readers that require full source ranges still need the full
+snapshot. See the [native preparation assessment](docs/reports/d05-native-preparation-capacity.md)
+for the measured long-book blocker/fix and the remaining preparation checks.
+
 Use the same workspace cache flags shown above if SwiftPM cannot access its
 default caches. Pass a new `--output` directory, the original `--epub` and
 `--old-index`, the built `--native-tool`, and repeated `--labels` inputs. Keep

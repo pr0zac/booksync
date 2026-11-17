@@ -17,14 +17,6 @@ struct AlignmentLab {
         let labels: String?
         let developmentLabels: String?
     }
-    struct Source: Decodable {
-        struct Sentence: Decodable { let id: String; let href: String; let words: [String] }
-        let schema: Int
-        let sourceIndexVersion: Int
-        let sourceIndexSignature: String
-        let bookSHA256: String
-        let sentences: [Sentence]
-    }
     struct Manifest: Decodable {
         let sourceSHA256: String
         let provider: String
@@ -81,8 +73,10 @@ struct AlignmentLab {
         func path(_ value: String) -> URL { URL(fileURLWithPath:value,relativeTo:base).standardizedFileURL }
         let output = path(job.output)
         guard !FileManager.default.fileExists(atPath:output.path) else { throw AlignmentError.invalidInput }
-        let source = try read(Source.self,path(job.sourceIndex))
-        guard SourceIndexSnapshot.isCurrent(schema: source.schema, version: source.sourceIndexVersion, signature: source.sourceIndexSignature) else { throw AlignmentError.incompatibleArtifacts }
+        let sourceData = try readData(path(job.sourceIndex))
+        let source: MatchingSourceProjection
+        do { source = try JSONDecoder().decode(MatchingSourceProjection.self, from: sourceData) }
+        catch { throw AlignmentError.incompatibleArtifacts }
         let root = path(job.checkpoints)
         let manifest = try read(Manifest.self,root.appending(path:"manifest.json"),maximumBytes:64*1024)
         let plan = manifest.plan.components(separatedBy:"|")

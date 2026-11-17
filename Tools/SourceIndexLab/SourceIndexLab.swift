@@ -34,7 +34,7 @@ struct SourceIndexLab {
               Set(job.resources.map(\.href)).count == job.resources.count,
               try FileFingerprint.sha256(URL(filePath: job.book)) == job.bookSHA256 else { throw PublicationIndexError.missingIdentity }
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-        if mode == "index" {
+        if mode == "index" || mode == "matching" {
             guard !FileManager.default.fileExists(atPath: indexURL.path) else { throw PublicationIndexError.invalidSourceRange }
             let start = ContinuousClock.now
             var sentences: [IndexedSentence] = []
@@ -45,6 +45,11 @@ struct SourceIndexLab {
             }
             guard Set(sentences.map(\.id)).count == sentences.count else { throw PublicationIndexError.invalidSourceRange }
             let elapsed = start.duration(to: .now).components
+            if mode == "matching" {
+                let projection = try MatchingSourceProjection(bookSHA256: job.bookSHA256, indexingSeconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18, sentences: sentences)
+                try encoder.encode(projection).write(to: indexURL, options: .withoutOverwriting)
+                return
+            }
             let snapshot = SourceIndexSnapshot(bookSHA256: job.bookSHA256,
                 indexingSeconds: Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18, sentences: sentences)
             try encoder.encode(snapshot).write(to: indexURL, options: .withoutOverwriting)
@@ -70,17 +75,19 @@ struct SourceIndexLab {
     }
     static func main() {
         let args = CommandLine.arguments
-        guard args.count == 5 || (args.count == 6 && args[1] == "lineage") else {
-            FileHandle.standardError.write(Data("Usage: BookSyncSourceIndexLab <index|verify> <resource-job.json> <index-v2.json> <proof.json>\n       BookSyncSourceIndexLab lineage <resource-job.json> <index-v1.json> <index-v2.json> <proof.json>\n".utf8)); exit(2)
+        guard (args.count == 4 && args[1] == "matching") || (args.count == 5 && ["index", "verify"].contains(args[1])) || (args.count == 6 && args[1] == "lineage") else {
+            FileHandle.standardError.write(Data("Usage: BookSyncSourceIndexLab <index|verify> <resource-job.json> <index-v2.json> <proof.json>\n       BookSyncSourceIndexLab matching <resource-job.json> <matching-source.json>\n       BookSyncSourceIndexLab lineage <resource-job.json> <index-v1.json> <index-v2.json> <proof.json>\n".utf8)); exit(2)
         }
         do {
-            if args[1] == "lineage", args.count == 6 {
+            if args[1] == "matching", args.count == 4 {
+                try run(mode: "matching", jobURL: URL(filePath: args[2]), indexURL: URL(filePath: args[3]), proofURL: nil)
+            } else if args[1] == "lineage", args.count == 6 {
                 try runLineage(jobURL: URL(filePath: args[2]), originalURL: URL(filePath: args[3]),
                     currentURL: URL(filePath: args[4]), proofURL: URL(filePath: args[5]))
             } else {
                 try run(mode: args[1], jobURL: URL(filePath: args[2]), indexURL: URL(filePath: args[3]), proofURL: URL(filePath: args[4]))
             }
-            print("Source projection verified; no annotation or audio input changed.")
+            print(args[1] == "matching" ? "Matching source exported." : "Source projection verified; no annotation or audio input changed.")
         } catch {
             FileHandle.standardError.write(Data("Source projection failed (structured code: \((error as NSError).code)).\n".utf8))
             exit(1)
