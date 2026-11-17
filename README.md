@@ -137,6 +137,12 @@ reader/player/library flow remain subsequent work. Actual local/provider Files
 checks pass for iCloud Drive and On My iPhone, including forced relaunch and
 Open Existing; see the [T06 report](docs/reports/t06-file-import.md).
 
+The Genefather compatibility assessment found that the current EPUB opens
+natively and its M4B uses a generic MPEG-4 container. The importer accepts that
+container with the same M4B filename, protection and decoding checks. Generated
+and actual-current-pair simulator import checks pass; phone/provider retry is
+still pending. See [T06A](docs/reports/t06a-genefather-compatibility.md).
+
 ## Use the Debug Alice demo
 
 Build the Debug app and choose **Open Alice demo**. It requires the existing

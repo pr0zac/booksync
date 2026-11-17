@@ -21,7 +21,8 @@ Measured phone latency and gesture/route checks remain pending.
 **D04 native long-book check, T05 durable storage and T06 validated Files import
 pass.** The owner confirms iCloud/local import and relaunch; a native persistent
 library/review shell is implemented. Next: T07 recoverable preparation, then
-full T08 library/status/details. T06A EPUB compatibility is deferred.
+full T08 library/status/details. T06A current-file compatibility passes native/
+simulator checks; actual phone pair retry awaits reconnection.
 This changes development ordering,
 not the full feasibility or accuracy acceptance targets.
 The full feasibility route remains unaccepted. See Git history
@@ -1357,19 +1358,26 @@ the parked Python controller investigation is required by this sequence.
     separately supplied Apple Books-readable EPUB rejection is deferred to T06A.
     [Report](docs/reports/t06-file-import.md).
 
-- [ ] **T06A — Investigate compatibility with reader-tolerated EPUB variants**
-  - Depends on: T06. Owner-requested follow-up2026-11-17; deferred without gating
-    T07. Covers: R01; A01 compatibility improvement.
-  - The owner reports Genefather opens in Apple Books/other readers, while the
-    supplied local copy lacks ZIP directory/end records and strict validators
-    reject it. Compare byte-identical inputs before drawing a format conclusion.
-  - Identify the native rejection and investigate bounded compatible loading or
-    recovery with a generated regression. Keep private books outside fixtures/
-    logs, originals unchanged, and existing archive/resource/security limits.
-    Do not equate an opening failure with DRM or silently repair selected files.
-  - Acceptance: supported recovery passes native import and source-mapping checks
-    on the original case plus a generated regression, or document the precise
-    remaining blocker and next action. Independent review/separate commit required.
+- [x] **T06A — Assess Genefather compatibility and support generic MPEG-4 M4B**
+  - Depends on: T06. Owner-requested2026-11-17; prioritized during phone absence.
+    Covers: R01; A01 native file compatibility, without changing full acceptance.
+  - Assessment: first observed EPUB copy lacked ZIP directory/end data; a later
+    larger current copy has73 valid entries and opens natively. Current native
+    source indexing/range verification passes9,216 sentences/97,251 raw words.
+    Earlier phone bytes/replacement cause remain unestablished; no archive repair
+    or DRM conclusion follows from the initial rejection.
+  - Fix: native generic MPEG-4 audio is accepted as M4B while retaining `.m4b`
+    selection, protection, playability and decode checks. A generated native
+    regression reproduces the rejection before the one-case fix; `.m4a`/`.mp4`
+    negative selections still reject. Full affected import suite10 tests/14
+    parameter runs passes, plus1 actual supplied-current-pair simulator import.
+    Stored source fingerprints match originals. Signed iOS build/signature pass;
+    independent exact review approves code/tests/docs without material findings.
+    No private fixtures/log text.
+  - Scope: current-file assessment/fix complete on simulator; actual phone Files
+    retry remains a next device check, not a claimed result. Any persistent
+    byte-identical EPUB-reader difference needs separate bounded investigation.
+    [Report](docs/reports/t06a-genefather-compatibility.md).
 
 - [ ] **T07 — Implement preparation orchestration and recovery**
   - Depends on: T05, T06. Covers: R02, R05, R08; A02, A11.

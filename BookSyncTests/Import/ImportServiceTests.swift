@@ -1,3 +1,4 @@
+import AudioToolbox
 import BookSyncCore
 import BookSyncStorage
 import Foundation
@@ -206,4 +207,55 @@ struct ImportServiceTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Staging").path).isEmpty)
     }
 
+}
+
+
+@Suite(.serialized) @MainActor
+struct MPEG4AudiobookImportTests {
+    @Test("Native MPEG-4 audio imports only with an M4B selection", arguments: ["m4b", "m4a", "mp4"])
+    func nativeMPEG4ContainerRequiresAudiobookSelection(ext: String) async throws {
+        let bundle = Bundle(for: ImportFixtureToken.self)
+        let book = try #require(bundle.url(forResource: "SourceMapping3", withExtension: "epub"))
+        let fixture = try #require(bundle.url(forResource: "AudioPulses", withExtension: "m4b"))
+        var bytes = try Data(contentsOf: fixture)
+        try #require(bytes.count >= 16)
+        try #require(Data(bytes[4..<8]) == Data("ftyp".utf8))
+        let headerSize = bytes.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
+        try #require(headerSize >= 16 && headerSize <= bytes.count && headerSize.isMultiple(of: 4))
+        bytes.replaceSubrange(8..<12, with: Data("isom".utf8))
+        for offset in stride(from: 16, to: headerSize, by: 4) {
+            let brand = Data(bytes[offset..<offset + 4])
+            if brand == Data("M4A ".utf8) || brand == Data("M4B ".utf8) {
+                bytes.replaceSubrange(offset..<offset + 4, with: Data("mp41".utf8))
+            }
+        }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = try LibraryRepository(root: root)
+        let audio = root.appendingPathComponent("generated.\(ext)")
+        try bytes.write(to: audio)
+        var file: AudioFileID?
+        let opened = AudioFileOpenURL(audio as CFURL, .readPermission, 0, &file)
+        #expect(opened == noErr)
+        let native = try #require(file)
+        defer { AudioFileClose(native) }
+        var type: AudioFileTypeID = 0, size = UInt32(MemoryLayout<AudioFileTypeID>.size)
+        #expect(AudioFileGetProperty(native, kAudioFilePropertyFileFormat, &size, &type) == noErr)
+        #expect(type == kAudioFileMPEG4Type)
+        let service = ImportService(repository: repo)
+        if ext == "m4b" {
+            let draft = try await service.prepare(book: book, audio: audio) { _ in }
+            #expect(draft.format == .m4b)
+            #expect(abs(draft.duration - 4) < 0.1)
+            #expect(draft.audio.sha256 == (try FileFingerprint.sha256(audio)))
+            try await service.discard(draft)
+        } else {
+            await #expect(throws: ImportFailure.unsupportedAudio) {
+                _ = try await service.prepare(book: book, audio: audio) { _ in }
+            }
+        }
+        #expect(try Data(contentsOf: audio) == bytes)
+        #expect(try await repo.list().books.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Staging").path).isEmpty)
+    }
 }

@@ -174,7 +174,7 @@ final class ImportService {
         let format: AudioFormat
         switch fileType {
         case kAudioFileMP3Type: format = .mp3
-        case kAudioFileM4AType, kAudioFileM4BType: format = .m4b
+        case kAudioFileM4AType, kAudioFileM4BType, kAudioFileMPEG4Type: format = .m4b
         default: throw ImportFailure.unsupportedAudio
         }
         let asset = AVURLAsset(url: url, options: [
