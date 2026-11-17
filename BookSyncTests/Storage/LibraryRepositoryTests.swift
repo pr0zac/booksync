@@ -60,6 +60,69 @@ import BookSyncAlignment
         #expect(try await repo.list().books.isEmpty)
         try await repo.cancelImport(stage.id)
     }
+    @Test func jobUpdatePreservesConcurrentSessionAndAtomicPublication() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let previous = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        var sessionUpdate = previous; sessionUpdate.session.audioTime = 9
+        _ = try await repo.update(sessionUpdate, expectedRevision: previous.revision)
+        let job = JobSnapshot(status: "preparing", stage: "aligning")
+        let updated = try await repo.updateJob(original.id, job: job)
+        #expect(updated.session.audioTime == 9)
+        let terminal = JobSnapshot(status: "readyWithGaps", stage: "validating")
+        await repo.injectMapPointerFailure()
+        await #expect(throws: LibraryError.missingFile) {
+            try await repo.publishMap(data, id: original.id, expected: provenance, index: index, terminalJob: terminal)
+        }
+        let failed = try await repo.load(original.id)
+        #expect(failed.job == job)
+        #expect(failed.map == previous.map)
+        _ = try await repo.loadMap(id: original.id, expected: provenance, index: index)
+        let published = try await repo.publishMap(data, id: original.id, expected: provenance, index: index, terminalJob: terminal)
+        #expect(published.job == terminal)
+        #expect(published.map != nil)
+        #expect(published.session.audioTime == 9)
+    }
+    @Test func processingDirectoryPersistsAcrossReopenAndIsRemovedWithPair() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let saved = try await pair(repo)
+        let processing = try await repo.processingDirectory(saved.id)
+        try Data("checkpoint".utf8).write(to: processing.appendingPathComponent("stage"))
+        let reopened = try LibraryRepository(root: dir)
+        _ = try await reopened.reconcile()
+        #expect(try Data(contentsOf: processing.appendingPathComponent("stage")) == Data("checkpoint".utf8))
+        #expect(try await reopened.processingDirectory(saved.id) == processing)
+        try await reopened.delete(saved.id)
+        #expect(!FileManager.default.fileExists(atPath: processing.path))
+    }
+    @Test func preparationRechecksActualSourceFingerprints() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let saved = try await pair(repo)
+        try await repo.verifySources(saved.id)
+        let sources = try await repo.sourceURLs(saved.id)
+        try Data("audix".utf8).write(to: sources.audio)
+        await #expect(throws: LibraryError.incompatibleArtifact) { try await repo.verifySources(saved.id) }
+    }
+    @Test func staleJobCannotOverwritePauseOrPublish() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let original = try await pair(repo)
+        let running = JobSnapshot(status: "preparing", stage: "transcribing", checkpointIdentity: "run-a")
+        let paused = JobSnapshot(status: "paused", stage: "transcribing", checkpointIdentity: "run-a")
+        _ = try await repo.updateJob(original.id, job: running)
+        _ = try await repo.updateJob(original.id, job: paused, expectedJob: running)
+        await #expect(throws: LibraryError.staleRevision) {
+            try await repo.updateJob(original.id, job: running, expectedJob: running)
+        }
+        let (provenance, index, data) = try map(original)
+        await #expect(throws: LibraryError.staleRevision) {
+            try await repo.publishMap(data, id: original.id, expected: provenance, index: index,
+                                      terminalJob: JobSnapshot(status: "ready", stage: "validating"), expectedJob: running)
+        }
+        let current = try await repo.load(original.id)
+        #expect(current.job == paused)
+        #expect(current.map == nil)
+    }
     @Test func staleUpdatesCannotOverwrite() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let repo = try LibraryRepository(root: dir); let original = try await pair(repo)

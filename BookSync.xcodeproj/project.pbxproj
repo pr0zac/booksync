@@ -5,6 +5,18 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+        B07000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Preparation/PreparationView.swift"; sourceTree = SOURCE_ROOT; };
+        B07000000000000000000002 = { isa = PBXBuildFile; fileRef = B07000000000000000000001; };
+        B07000000000000000000003 = { isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncPreparation; };
+        B07000000000000000000004 = { isa = PBXBuildFile; productRef = B07000000000000000000003; };
+        B07000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Preparation/PreparationCoordinatorTests.swift"; sourceTree = SOURCE_ROOT; };
+        B07000000000000000000006 = { isa = PBXBuildFile; fileRef = B07000000000000000000005; };
+        B07000000000000000000007 = { isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncPreparation; };
+        B07000000000000000000008 = { isa = PBXBuildFile; productRef = B07000000000000000000007; };
+        B07000000000000000000009 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Core/PreparationIdentityTests.swift"; sourceTree = SOURCE_ROOT; };
+        B0700000000000000000000A = { isa = PBXBuildFile; fileRef = B07000000000000000000009; };
+        B0700000000000000000000B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/PreparationHosted/PreparationModelTests.swift"; sourceTree = SOURCE_ROOT; };
+        B0700000000000000000000C = { isa = PBXBuildFile; fileRef = B0700000000000000000000B; };
         A06000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/Import/ImportServiceTests.swift"; sourceTree = SOURCE_ROOT; };
         A06000000000000000000002 = { isa = PBXBuildFile; fileRef = A06000000000000000000001; };
         A06000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Import/ImportService.swift"; sourceTree = SOURCE_ROOT; };
@@ -220,6 +232,7 @@
 			"packageProductDependencies" = (
 				"F1E181513FE14828B258C455",
                 E05000000000000000000005,
+                B07000000000000000000007,
 				"000000000000000000000009",
 				"FC0000000000000000000003",
 				"FB0000000000000000000002",
@@ -471,6 +484,9 @@
 				"CD1BA85C95984AA0A2CFA6B3",
                 D02000000000000000000002,
                 E05000000000000000000002,
+                B07000000000000000000006,
+                B0700000000000000000000A,
+                B0700000000000000000000C,
                 A06000000000000000000002,
                 D01000000000000000000002,
                 D04000000000000000000002,
@@ -534,6 +550,7 @@
 			"files" = (
 				"55CEFBBFB8394193B80F9446",
                 E05000000000000000000006,
+                B07000000000000000000008,
 				"000000000000000000000022",
 				"FC0000000000000000000004",
 				"FB0000000000000000000003",
@@ -576,7 +593,11 @@
                 A06000000000000000000003,
                 A06000000000000000000005,
                 A06000000000000000000007,
+                B07000000000000000000001,
                 A06000000000000000000001,
+                B07000000000000000000005,
+                B07000000000000000000009,
+                B0700000000000000000000B,
 				"298A8FE772B643A5B4E4793C",
 				"000000000000000000000001",
 				"000000000000000000000002",
@@ -725,6 +746,7 @@
                 A06000000000000000000004,
                 A06000000000000000000006,
                 A06000000000000000000008,
+                B07000000000000000000002,
 				"000000000000000000000014",
 				"000000000000000000000015",
 				"FC0000000000000000000006",
@@ -777,6 +799,7 @@
 			"files" = (
 				"28178F86E3594A6D8ADBE0F6",
                 E05000000000000000000004,
+                B07000000000000000000004,
 				"00000000000000000000001E",
 				"00000000000000000000001F",
 				"000000000000000000000020",
@@ -799,6 +822,7 @@
 			"packageProductDependencies" = (
 				"D1451FA5380A4E909822502E",
                 E05000000000000000000003,
+                B07000000000000000000003,
 				"000000000000000000000008",
 				"00000000000000000000000A",
 				"00000000000000000000000B",

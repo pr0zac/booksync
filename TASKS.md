@@ -20,9 +20,10 @@ are parked. **D01–D03 deliver the owner-approved experimental one-book demo.**
 Measured phone latency and gesture/route checks remain pending.
 **D04 native long-book check, T05 durable storage and T06 validated Files import
 pass.** The owner confirms iCloud/local import and relaunch; a native persistent
-library/review shell is implemented. Next: T07 recoverable preparation, then
-full T08 library/status/details. T06A current-file compatibility passes native/
-simulator checks; actual phone pair retry awaits reconnection.
+library/review shell is implemented. T07 recoverable foreground preparation now
+passes short-public-sample device checks, including termination/resume and live
+progress. Next: full T08 library/status/details. T06A current-file compatibility
+passes native/simulator checks and source-matched phone Files import.
 This changes development ordering,
 not the full feasibility or accuracy acceptance targets.
 The full feasibility route remains unaccepted. See Git history
@@ -1374,26 +1375,42 @@ the parked Python controller investigation is required by this sequence.
     Stored source fingerprints match originals. Signed iOS build/signature pass;
     independent exact review approves code/tests/docs without material findings.
     No private fixtures/log text.
-  - Scope: current-file assessment/fix complete on simulator; actual phone Files
-    retry remains a next device check, not a claimed result. Any persistent
-    byte-identical EPUB-reader difference needs separate bounded investigation.
+  - Scope: current-file assessment/fix passes simulator and later integrated
+    iPhone15Pro/iOS27.2.1 Files import. Owner confirms Not prepared; both stored
+    fingerprints match supplied Mac originals, and no map/ASR exists for the pair.
+    Any persistent byte-identical EPUB-reader difference needs separate bounded
+    investigation.
     [Report](docs/reports/t06a-genefather-compatibility.md).
 
-- [ ] **T07 — Implement preparation orchestration and recovery**
+- [x] **T07 — Implement preparation orchestration and recovery**
   - Depends on: T05, T06. Covers: R02, R05, R08; A02, A11.
   - Planned files: `BookSync/Preparation/PreparationCoordinator.swift`,
     `BookSync/Preparation/PreparationJob.swift`,
     `BookSync/Features/Preparation/`, `BookSyncTests/Preparation/`.
-  - [ ] Connect the proven extraction/transcription/alignment components to a serial
+  - [x] Connect the proven extraction/transcription/alignment components to a serial
     job state machine with stage metrics and full-before-sync publication.
-  - [ ] Implement atomic window/stage checkpoints, pause/resume, cancellation,
+  - [x] Implement atomic window/stage checkpoints, pause/resume, cancellation,
     retry, stale-version invalidation, and thermal/low-space handling.
-  - [ ] Present progress, elapsed time, model requirements, resumable interruptions,
+  - [x] Present progress, elapsed time, model requirements, resumable interruptions,
     an explicit keep-awake option, and honest ETA behavior.
-  - [ ] Preserve independent progress during jobs and an old valid map during
+  - [x] Preserve independent progress during jobs and an old valid map during
     reprocessing; publish ready/readyWithGaps/needsAttention atomically.
   - Acceptance: forced termination and injected failures at each stage resume from
     safe outputs; cancelled new jobs clear partial outputs without losing sources.
+  - Plan: [foreground preparation and recovery](docs/plans/2026-11-17-preparation-recovery.md).
+  - Verification: full native225 tests; combined simulator/device48 functions/57
+    parameter executions; signed build/signature pass. Review fixes address three
+    lifecycle races. Actual iPhone15Pro/iOS27.2.1 public720-second ASR completes3
+    production windows, SIGKILL/relaunch preserves a finalized checkpoint byte
+    for byte, Resume publishes readyWithGaps, and foreground loss pauses without
+    replacing the old map. Owner-found stale progress has a rendered regression
+    and verified normal-route fix. Follow-up18 coordinator tests and2 hosted
+    tests pass; final affected phone20 tests pass with zero failures/skips/build
+    or runtime warnings. Owner confirms advancing progress, fresh elapsed near
+    zero and terminal Completed label. Independent exact code/fix reviews pass;
+    final evidence/status review precedes the task commit. No full long-book job
+    or accuracy acceptance is claimed. The T06A phone import also passes without
+    starting private ASR. [Report](docs/reports/t07-preparation-recovery.md).
 
 ## Milestone 2 — Read and listen independently
 

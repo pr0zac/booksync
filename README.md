@@ -5,9 +5,10 @@ audiobook and keeping reading/listening progress synchronized at sentence level.
 
 **Current state:** Native Files import and the durable local library are verified
 on the iPhone. Select an EPUB plus MP3/M4B, review metadata, then add the pair as
-**Not prepared**. Foreground preparation/resume is the next milestone. The DEBUG
-Alice demo already provides actual playback, sentence highlighting and Read/Listen
-switching. Full synchronization accuracy/production acceptance remain separate;
+**Not prepared**. Open Preparation to explicitly start, pause or resume. Short
+public-sample transcription, completed-window recovery and map publication pass
+on the phone. The DEBUG Alice demo provides actual playback, sentence highlighting
+and Read/Listen switching. Full synchronization accuracy/production acceptance remain separate;
 see TASKS.md for evidence and known compatibility follow-ups.
 
 **Completed development milestone:** D01–D03 connect Alice's saved transcription,
@@ -25,7 +26,8 @@ app/test-host peak is404.20MiB; this is not full-book transcription or alignment
 acceptance. Durable library storage is now verified with13 focused/196 full Mac
 tests and14 physical iPhone tests. File import additionally passes9 service tests
 (11 parameter runs) on simulator and phone, actual iCloud/local Files selection,
-duplicate handling and relaunch. The next step is recoverable preparation. See the
+duplicate handling and relaunch. Recoverable foreground preparation now passes
+short-public-sample device checks; the next task is full library/pair details. See the
 [large-book report](docs/reports/d04-large-book-compatibility.md) and
 [storage contract](docs/reports/t05-durable-library.md).
 
@@ -132,16 +134,29 @@ then choose **Add to library**. Imported books appear as **Not prepared**.
 Identical files offer opening the existing entry. Cancel/Close discards an
 uncommitted copy; the selected originals remain unchanged.
 
-This step does not run transcription. Recoverable preparation and the complete
-reader/player/library flow remain subsequent work. Actual local/provider Files
+Import does not start transcription automatically. Preparation is a separate
+explicit action; the complete reader/player/library flow remains subsequent work. Actual local/provider Files
 checks pass for iCloud Drive and On My iPhone, including forced relaunch and
 Open Existing; see the [T06 report](docs/reports/t06-file-import.md).
 
 The Genefather compatibility assessment found that the current EPUB opens
 natively and its M4B uses a generic MPEG-4 container. The importer accepts that
 container with the same M4B filename, protection and decoding checks. Generated
-and actual-current-pair simulator import checks pass; phone/provider retry is
-still pending. See [T06A](docs/reports/t06a-genefather-compatibility.md).
+and actual-current-pair simulator import checks pass. The owner also confirms
+phone Files import; both stored fingerprints match the supplied Mac originals. See [T06A](docs/reports/t06a-genefather-compatibility.md).
+
+## Foreground preparation (T07)
+
+An imported pair's details connect to explicit
+Start/Resume/Pause/Cancel controls, original-audio progress, and durable completed
+windows. Leaving the foreground pauses safely; keep-awake is opt-in. Model assets
+are checked before work and downloaded only through an explicit action. Results
+remain labelled Experimental alignment. Code/fix review and automated integration
+checks pass. Actual phone short-sample speech, forced-termination recovery and
+foreground pausing pass. The owner confirms normal-route live progress, fresh
+elapsed reset and the final Completed label. Full long-book preparation and
+alignment accuracy acceptance remain separate.
+See the [preparation report](docs/reports/t07-preparation-recovery.md).
 
 ## Use the Debug Alice demo
 

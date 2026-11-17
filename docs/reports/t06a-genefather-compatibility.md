@@ -2,9 +2,10 @@
 
 Status: current-file native compatibility checks pass and a narrow M4B import
 fix passes generated regressions. Independent exact read-only review approves the six-file candidate with no
-material findings; final review-status closure is checked before the task commit. The phone is away; actual provider retry on the phone remains unverified.
-No EPUB repair, speech preparation, alignment accuracy or full-book playback is
-claimed by this task.
+material findings; final review-status closure was checked before the task commit.
+The later integrated phone build also imports the current pair through Files;
+stored fingerprints match both supplied Mac originals. No EPUB repair, speech
+preparation, alignment accuracy or full-book playback is claimed by this task.
 
 ## What changed during investigation
 
@@ -107,8 +108,22 @@ opt-in and was temporary; it is not bundled or silently run by ordinary tests.
 Pure alignment/storage/audio code is unchanged, so already passing unrelated
 SwiftPM suites are not repeated. New checks target actual import behavior.
 
-When the phone returns, install the reviewed build and retry the current
-Genefather pair from Files. The original phone failure's byte sequence remains
-unestablished; if that case persists, compare byte-identical copies before
-proposing archive recovery. Do not silently repair originals or weaken limits.
-The preparation/recovery implementation remains a separate T07 candidate.
+The original phone failure's byte sequence remains unestablished. If a different
+EPUB-reader rejection persists, compare byte-identical copies before proposing
+archive recovery. Do not silently repair originals or weaken limits.
+
+## Integrated phone confirmation, 2026-11-17
+
+During T07 device validation, the owner imports the current EPUB and M4B through
+the phone's system Files picker and confirms the library shows Not prepared.
+The iPhone15Pro runs iOS27.2.1 build24B156. Root reads the new app-owned record:
+its EPUB2,447,074bytes and M4B585,759,407bytes match independently streamed SHA-256
+fingerprints of both supplied Mac originals. Native duration is36,903.9600907s,
+formatM4B, statusnotPrepared, and no alignment map exists. The earlier owner pair
+and public diagnostic pair remain in the library. The combined generated import/
+preparation device suites also pass48 functions/57 parameter executions with zero
+failures/skips/warnings/errors, as recorded in the T07 report. Numeric evidence:
+main `LocalReports/T07-Preparation/phone-genefather-import-metrics.json`.
+No private publication rendering, full audio preparation, playback or alignment
+acceptance is implied. The live preparation display defect found with the public
+Alice sample remains a separate T07 issue.

@@ -10,6 +10,7 @@ public actor LibraryRepository {
     private let maxRecord = 1_048_576
     private let maxMap = 64 * 1_048_576
     private var activeImports: Set<UUID> = []
+    private var preparationOwner: (token: UUID, id: UUID)?
     private var failNextMapPointer = false
     func injectMapPointerFailure() { failNextMapPointer = true }
     public init(root: URL? = nil) throws {
@@ -149,11 +150,46 @@ public actor LibraryRepository {
         var next = updated; guard next.revision < UInt64.max else { throw LibraryError.invalidRecord }; next.revision += 1; next.updatedAt = Date()
         try write(next, to: path("Books", next.id.uuidString, "record.json")); return next
     }
+    public func claimPreparation(_ token: UUID, for id: UUID) throws {
+        guard preparationOwner == nil else { throw LibraryError.staleRevision }
+        _ = try record(id)
+        preparationOwner = (token, id)
+    }
+    public func releasePreparation(_ token: UUID) {
+        if preparationOwner?.token == token { preparationOwner = nil }
+    }
+    public func updateJob(_ id: UUID, job: JobSnapshot, expectedJob: JobSnapshot? = nil) throws -> LibraryRecord {
+        var current = try record(id)
+        if let expectedJob, current.job != expectedJob { throw LibraryError.staleRevision }
+        current.job = job
+        return try update(current, expectedRevision: current.revision)
+    }
+    public func publishMap(_ data: Data, id: UUID, expected: AlignmentProvenance, index: BookAnchorIndex, terminalJob: JobSnapshot, expectedJob: JobSnapshot? = nil) throws -> LibraryRecord {
+        guard ["ready", "readyWithGaps", "needsAttention"].contains(terminalJob.status) else { throw LibraryError.invalidRecord }
+        let current = try record(id)
+        if let expectedJob, current.job != expectedJob { throw LibraryError.staleRevision }
+        return try publishMapImpl(data, id: id, expectedRevision: current.revision, expected: expected, index: index, terminalJob: terminalJob)
+    }
+    /// Durable, regenerable work owned by this pair; removed with the pair.
+    public func processingDirectory(_ id: UUID) throws -> URL {
+        _ = try record(id)
+        let directory = try path("Books", id.uuidString, "Processing")
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Self.policy(directory, excluded: true)
+        return URL(fileURLWithPath: directory.path, isDirectory: true)
+    }
+    public func verifySources(_ id: UUID) throws {
+        let current = try record(id), urls = try sourceURLs(id)
+        guard try matchesSource(urls.book, expected: current.book), try matchesSource(urls.audio, expected: current.audio) else { throw LibraryError.incompatibleArtifact }
+    }
     public func sourceURLs(_ id: UUID) throws -> (book: URL, audio: URL) {
         _ = try record(id)
         return (try path("Books", id.uuidString, "book.epub"), try path("Books", id.uuidString, "audio"))
     }
     public func publishMap(_ data: Data, id: UUID, expectedRevision: UInt64, expected: AlignmentProvenance, index: BookAnchorIndex) throws -> LibraryRecord {
+        try publishMapImpl(data, id: id, expectedRevision: expectedRevision, expected: expected, index: index, terminalJob: nil)
+    }
+    private func publishMapImpl(_ data: Data, id: UUID, expectedRevision: UInt64, expected: AlignmentProvenance, index: BookAnchorIndex, terminalJob: JobSnapshot?) throws -> LibraryRecord {
         var r = try record(id); guard r.revision == expectedRevision else { throw LibraryError.staleRevision }
         let urls = try sourceURLs(id)
         guard try matchesSource(urls.book, expected: r.book), try matchesSource(urls.audio, expected: r.audio), expected.bookSHA256 == r.book.sha256, expected.audioSHA256 == r.audio.sha256, expected.audioDuration == r.duration else { throw LibraryError.incompatibleArtifact }
@@ -165,6 +201,7 @@ public actor LibraryRepository {
         try atomic(data, at: file)
         let fingerprint = try source(file)
         r.map = MapReference(generation: generation, file: fingerprint, provenance: expected)
+        if let terminalJob { r.job = terminalJob }
         guard r.revision < UInt64.max else { throw LibraryError.invalidRecord }; r.revision += 1; r.updatedAt = Date()
         if failNextMapPointer { failNextMapPointer = false; throw LibraryError.missingFile }
         try write(r, to: path("Books", id.uuidString, "record.json")); return r
@@ -212,5 +249,8 @@ public actor LibraryRepository {
         }
         return issues
     }
-    public func delete(_ id: UUID) throws { _ = try record(id); try fm.removeItem(at: path("Books", id.uuidString)) }
+    public func delete(_ id: UUID, preparationOwner token: UUID? = nil) throws {
+        if let owner = preparationOwner, owner.id == id, owner.token != token { throw LibraryError.staleRevision }
+        _ = try record(id); try fm.removeItem(at: path("Books", id.uuidString))
+    }
 }
