@@ -74,4 +74,19 @@ struct SourceLineageCommandTests {
         #expect(throws: (any Error).self) { try SourceIndexLab.runLineage(jobURL: f.job, originalURL: f.old, currentURL: f.new, proofURL: f.proof) }
         #expect(try Data(contentsOf: f.proof) == before)
     }
+    @Test("Matching export preserves the complete native snapshot's ordered matching fields")
+    func matchingExport() throws {
+        let f = try fixture(); defer { try? FileManager.default.removeItem(at:f.root) }
+        let destination = f.root.appending(path:"matching.json")
+        try SourceIndexLab.run(mode:"matching",jobURL:f.job,indexURL:destination,proofURL:nil)
+        let full = try JSONDecoder().decode(SourceIndexSnapshot.self,from:Data(contentsOf:f.new))
+        let compact = try JSONDecoder().decode(MatchingSourceProjection.self,from:Data(contentsOf:destination))
+        #expect(compact.bookSHA256 == full.bookSHA256)
+        #expect(compact.sourceIndexSignature == full.sourceIndexSignature)
+        #expect(compact.sentences.map(\.id) == full.sentences.map(\.id))
+        #expect(compact.sentences.map(\.href) == full.sentences.map(\.href))
+        #expect(compact.sentences.map(\.words) == full.sentences.map(\.words))
+        #expect(throws:(any Error).self) { try SourceIndexLab.run(mode:"matching",jobURL:f.job,indexURL:destination,proofURL:nil) }
+    }
+
 }

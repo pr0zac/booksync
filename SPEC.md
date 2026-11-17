@@ -528,6 +528,15 @@ PreparationCoordinator -> cancellation, checkpoints, stage progress, map publica
   integrity checks, and recoverable cleanup. UI work stays on the main actor;
   expensive extraction, decoding, transcription, and matching do not.
 
+Matching may use a separate compact projection containing the exact ordered
+sentence IDs, resource hrefs and original words, plus the EPUB fingerprint and
+current source-index identity. It must have its own explicit format kind/schema;
+it is not a full source snapshot. Keep original rendering ranges and reversible
+source mappings in the publication index/full snapshot. Preserve the existing
+input size guard and matching semantics; reject incompatible provenance before
+reuse. The Mac component assessment in [D05](docs/reports/d05-native-preparation-capacity.md)
+measures this boundary separately from full transcription and phone capacity.
+
 ### Core stored concepts
 
 | Concept | Required information |
@@ -618,6 +627,12 @@ It does not transcribe the whole audiobook, establish correspondence, or replace
 the later physical long-run/accuracy/latency checks. Private media and source text
 remain local and excluded from Git/logs. See the
 [large-book check plan](docs/plans/2026-11-16-large-book-check.md).
+
+During the owner’s subsequent phone absence, native long-book component capacity
+work on the Mac may proceed after import-UI implementation/review while actual
+Files-picker acceptance remains pending. This concerns the supplied private
+pair, not the parked historical prototype. Component measurements/fixes do not
+establish full transcription, phone resource fit or alignment accuracy.
 
 #### Full feasibility gate (unchanged)
 

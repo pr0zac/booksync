@@ -33,9 +33,11 @@ public struct SourceIndexSnapshot: Codable, Sendable {
     public let indexingSeconds: Double
     public let sentences: [Sentence]
 
+    public static var currentSignature: String { "html-index-\(HTMLSentenceIndexer.schemaVersion)|\(ProcessInfo.processInfo.operatingSystemVersionString)" }
+
     public init(bookSHA256: String, indexingSeconds: Double, sentences: [IndexedSentence]) {
         schema = 2; sourceIndexVersion = HTMLSentenceIndexer.schemaVersion
-        sourceIndexSignature = "html-index-\(HTMLSentenceIndexer.schemaVersion)|\(ProcessInfo.processInfo.operatingSystemVersionString)"
+        sourceIndexSignature = Self.currentSignature
         self.bookSHA256 = bookSHA256; self.indexingSeconds = indexingSeconds
         self.sentences = sentences.map(Sentence.init)
     }

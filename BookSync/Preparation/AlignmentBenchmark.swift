@@ -33,16 +33,6 @@ struct AlignmentBenchmarkReport: Codable, Sendable {
     let resources: BenchmarkResources
 }
 
-private struct AlignmentBenchmarkSource: Decodable, Sendable {
-    struct Sentence: Decodable, Sendable { let id: String; let href: String; let words: [String] }
-    let schema: Int
-    let sourceIndexVersion: Int
-    let sourceIndexSignature: String
-    let bookSHA256: String
-    let indexingSeconds: Double
-    let sentences: [Sentence]
-}
-
 private struct SavedCheckpointManifest: Decodable {
     let sourceSHA256: String
     let provider: String
@@ -87,13 +77,14 @@ enum AlignmentBenchmark {
         sampler.start()
         let work: AlignmentBenchmarkWork
         do {
-            let sourceURL = try await AlignmentSourceExporter.export(sample)
+            let sourceURL = try await AlignmentSourceExporter.exportMatching(sample)
             let currentProvider = savedCheckpointRoot == nil ? AppleTranscriptionProvider().signature : ""
             let job = Task.detached {
                 try Task.checkCancellation()
                 guard let size = try sourceURL.resourceValues(forKeys:[.fileSizeKey]).fileSize, size <= 64*1024*1024 else { throw AlignmentError.resourceLimit }
-                let source = try JSONDecoder().decode(AlignmentBenchmarkSource.self,from:Data(contentsOf:sourceURL))
-                guard SourceIndexSnapshot.isCurrent(schema: source.schema, version: source.sourceIndexVersion, signature: source.sourceIndexSignature) else { throw AlignmentError.incompatibleArtifacts }
+                let source: MatchingSourceProjection
+                do { source = try JSONDecoder().decode(MatchingSourceProjection.self,from:Data(contentsOf:sourceURL)) }
+                catch { throw AlignmentError.incompatibleArtifacts }
                 let bookURL = URL.cachesDirectory.appending(path:bookName), audioURL = URL.cachesDirectory.appending(path:sample.filename)
                 let bookHash = try FileFingerprint.sha256(bookURL), audioHash = try FileFingerprint.sha256(audioURL)
                 guard bookHash == source.bookSHA256 else { throw AlignmentError.incompatibleArtifacts }

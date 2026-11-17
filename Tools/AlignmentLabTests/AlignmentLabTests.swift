@@ -117,4 +117,35 @@ struct AlignmentLabTests {
         await #expect(throws: AlignmentError.incompatibleArtifacts) { try await AlignmentLab.run(f.job) }
         #expect(!FileManager.default.fileExists(atPath: f.root.appending(path: "result").path))
     }
+    @Test("Compact matching source is accepted by the alignment consumer")
+    func compactSource() async throws {
+        let f = try await fixture(); defer { try? FileManager.default.removeItem(at:f.root) }
+        let path = f.root.appending(path:"source.json")
+        var source = try #require(JSONSerialization.jsonObject(with:Data(contentsOf:path)) as? [String:Any])
+        source["kind"] = "booksync-matching-source"; source["schema"] = 1; source["indexingSeconds"] = 0
+        try JSONSerialization.data(withJSONObject:source).write(to:path)
+        try await AlignmentLab.run(f.job)
+        #expect(FileManager.default.fileExists(atPath:f.root.appending(path:"result/map.json").path))
+    }
+    @Test("Alignment source size remains bounded at 64 MiB")
+    func sourceLimit() async throws {
+        let f = try await fixture(); defer { try? FileManager.default.removeItem(at:f.root) }
+        let handle = try FileHandle(forWritingTo:f.root.appending(path:"source.json"))
+        try handle.truncate(atOffset:64 * 1024 * 1024 + 1); try handle.close()
+        await #expect(throws:AlignmentError.resourceLimit) { try await AlignmentLab.run(f.job) }
+        #expect(!FileManager.default.fileExists(atPath:f.root.appending(path:"result").path))
+    }
+
+    @Test("Compact source cannot be used with a different book")
+    func compactWrongBook() async throws {
+        let f = try await fixture(); defer { try? FileManager.default.removeItem(at:f.root) }
+        let path = f.root.appending(path:"source.json")
+        var source = try #require(JSONSerialization.jsonObject(with:Data(contentsOf:path)) as? [String:Any])
+        source["kind"] = "booksync-matching-source"; source["schema"] = 1; source["indexingSeconds"] = 0
+        source["bookSHA256"] = String(repeating:"a",count:64)
+        try JSONSerialization.data(withJSONObject:source).write(to:path)
+        await #expect(throws:AlignmentError.incompatibleArtifacts) { try await AlignmentLab.run(f.job) }
+        #expect(!FileManager.default.fileExists(atPath:f.root.appending(path:"result").path))
+    }
+
 }
