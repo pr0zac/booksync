@@ -50,6 +50,10 @@ These make the first version concrete and can be revised during review:
   scroll settles. Offer an explicit sentence action for a more precise position.
 - Include background playback, lock-screen controls, playback speed, chapter
   navigation, text size, and light/dark reading themes.
+- Reader appearance defaults to System and100% text. Initial controls offer
+  80–200% in10% steps and System/Light/Dark; save these choices locally across
+  books, separately from per-book reading progress. These are T09 implementation
+  defaults to validate on the phone, not new owner-confirmed choices.
 - After a one-time speech-model download and any Files-provider download needed
   for import, preparation and use work offline.
 
@@ -164,8 +168,20 @@ Requirement IDs are referenced by the backlog and acceptance checks.
 - A settled user page change while in read mode makes the first fully visible
   sentence the reading anchor. Opening a book, repagination, restoring a location,
   or programmatic movement must not create new reading progress by itself.
+- If a verified reading page or chapter target has no fully visible indexed
+  sentence, retain its validated raw locator for independent reading and leave
+  the exact sentence unknown. Illustration/front matter and sentences longer
+  than a page must not become invented precise anchors or unusable chapters.
 - A selection action, **Continue from this sentence**, sets the anchor explicitly.
   The app infers a position from navigation, not eye movement or comprehension.
+  Resolve the actual selected source range. Initial selection must fit within
+  one indexed sentence; collapsed, stale, multi-sentence or unresolved selection
+  prompts a narrower selection and leaves progress unchanged. Repeated quote
+  text alone cannot establish which sentence the user chose.
+  After the explicit sentence position is durably saved, briefly mark that exact
+  sentence without moving the page and show an accessible saved-position
+  confirmation. Failed/stale selections must not show success. This feedback
+  leaves progress unchanged beyond the explicit selection event.
 
 ### R04 — Audio playback
 
@@ -465,6 +481,9 @@ supports it. Progress can move backward; it is not the maximum ever reached.
 - Treat imported EPUB as untrusted content: bound extraction size/count and text
   processing, prevent archive path traversal, disable publication scripting and
   automatic remote resources, and constrain navigation to the publication.
+  The current EPUB adapter serves the same canonical sanitized DOM to indexing
+  and rendering, removing publication scripts/handlers and enforcing a restrictive
+  content-security policy while trusted app navigator scripts remain available.
 - Only request permissions required by the implemented file-based APIs. There is
   no microphone feature, so do not request microphone permission. Verify the exact
   Speech authorization behavior in the installed SDK/device rather than copying

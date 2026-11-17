@@ -14,7 +14,10 @@ enum PreciseSentenceScript {
         let excludedEPUBTypes: [String] = PublicationTextPolicy.excludedEPUBTypes
     }
 
-    static func make(sentence: IndexedSentence, scroll: Bool, follow: Bool = true, query: Bool = false, compareHighlight: Bool = false) throws -> String {
+    enum ReaderOperation { case select, navigate, checkStart }
+
+    static func make(sentence: IndexedSentence, scroll: Bool, follow: Bool = true, query: Bool = false,
+                     compareHighlight: Bool = false, readerOperation: ReaderOperation? = nil, selectionToken: UUID? = nil) throws -> String {
         let value = Payload(href: sentence.href, originalText: sentence.originalText, source: sentence.source, imageLetters: sentence.imageLetters)
         let payload = String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
         return #"""
@@ -43,6 +46,34 @@ enum PreciseSentenceScript {
             const range = document.createRange();
             range.setStart(start.node, start.offset);
             range.setEnd(end.node, end.offset);
+            function excluded(element) {
+                const types = (element.getAttribute('epub:type') || '').split(/\s+/u);
+                return p.excludedTags.includes(element.localName?.toLowerCase()) || element.hasAttribute('hidden') ||
+                    element.getAttribute('aria-hidden')?.toLowerCase() === 'true' || types.some(t => p.excludedEPUBTypes.includes(t));
+            }
+            if (\#(readerOperation == .select ? "true" : "false")) {
+                const selected = getSelection();
+                if (!selected || selected.rangeCount !== 1 || selected.isCollapsed) return fail('selection');
+                const live = selected.getRangeAt(0);
+                const side = range.comparePoint(live.startContainer, live.startOffset);
+                if (side !== 0) return {ok: false, side};
+                if (range.comparePoint(live.endContainer, live.endOffset) !== 0) {
+                    const end = range.cloneRange(), begin = live.cloneRange();
+                    end.collapse(false); begin.collapse(true);
+                    if (end.compareBoundaryPoints(Range.START_TO_START, begin) === 0) return {ok: false, side: 1};
+                    return fail('selection');
+                }
+                for (const endpoint of [live.startContainer, live.endContainer]) {
+                    for (let n = endpoint.nodeType === Node.ELEMENT_NODE ? endpoint : endpoint.parentElement; n; n = n.parentElement) {
+                        if (excluded(n)) return fail('excluded-selection');
+                    }
+                }
+                const fragment = live.cloneContents();
+                if ([...fragment.querySelectorAll('*')].some(excluded) ||
+                    (!fragment.textContent.trim() && !fragment.querySelector('img[' + p.imageLetterAttribute + ']'))) return fail('excluded-selection');
+                if (![...live.getClientRects()].some(r => r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth &&
+                      r.bottom > 0 && r.top < innerHeight)) return fail('viewport');
+            }
             const seenImages = new Set();
             for (const letter of p.imageLetters) {
                 const a = point(letter.source.start), b = point(letter.source.end);
@@ -67,10 +98,7 @@ enum PreciseSentenceScript {
                 if (node.nodeType === Node.TEXT_NODE) { semantic += node.data; return; }
                 if (node.nodeType === Node.ELEMENT_NODE) {
                     const tag = node.localName?.toLowerCase();
-                    const types = (node.getAttribute('epub:type') || '').split(/\s+/u);
-                    if (p.excludedTags.includes(tag) || node.hasAttribute('hidden') ||
-                        node.getAttribute('aria-hidden')?.toLowerCase() === 'true' ||
-                        types.some(t => p.excludedEPUBTypes.includes(t))) return;
+                    if (excluded(node)) return;
                     if (tag === 'br') { semantic += '\n'; return; }
                     if (tag === 'img' && node.hasAttribute(p.imageLetterAttribute)) {
                         const character = node.getAttribute(p.imageLetterAttribute);
@@ -84,11 +112,20 @@ enum PreciseSentenceScript {
             if (projectedLetters.length !== p.imageLetters.length || projectedLetters.some((v,i) =>
                 v.character !== p.imageLetters[i].character || v.utf16Offset !== p.imageLetters[i].utf16Offset)) return fail('image-source');
             if (normalized(semantic) !== normalized(p.originalText)) return fail('text');
+            if (\#(readerOperation == .select ? "true" : "false")) {
+                const token = '\#(selectionToken?.uuidString ?? "")';
+                if (token) document.__bookSyncPendingSentence = {token, range};
+                return {ok: true, reason: 'selection'};
+            }
             if (\#(compareHighlight ? "true" : "false")) {
                 const current = CSS.highlights.get('booksync-current');
                 const shown = current && [...current][0];
                 return {ok: !!shown && shown.startContainer === range.startContainer && shown.startOffset === range.startOffset &&
                     shown.endContainer === range.endContainer && shown.endOffset === range.endOffset, reason: 'comparison'};
+            }
+            if (\#(readerOperation == .checkStart ? "true" : "false")) {
+                const r = [...range.getClientRects()].find(r => r.width > 0 && r.height > 0);
+                return {ok: !!r && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight};
             }
             if (\#(query ? "true" : "false")) {
                 const rects = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
@@ -96,14 +133,16 @@ enum PreciseSentenceScript {
                 const fits = rects.length > 0 && rects.every(r => r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1);
                 return fits ? {ok: true, reason: 'visible'} : fail('viewport');
             }
-            let style = document.getElementById('booksync-highlight-style');
-            if (!style) {
-                style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
-                style.id = 'booksync-highlight-style';
-                style.textContent = '::highlight(booksync-current) { background-color: #ffdc4d; color: #151515; }';
-                document.head.appendChild(style);
+            if (\#(readerOperation != .navigate ? "true" : "false")) {
+                let style = document.getElementById('booksync-highlight-style');
+                if (!style) {
+                    style = document.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+                    style.id = 'booksync-highlight-style';
+                    style.textContent = '::highlight(booksync-current) { background-color: #ffdc4d; color: #151515; }';
+                    document.head.appendChild(style);
+                }
+                CSS.highlights.set('booksync-current', new Highlight(range));
             }
-            CSS.highlights.set('booksync-current', new Highlight(range));
             const rect = range.getClientRects()[0];
             if (!rect || !rect.width) return fail('geometry');
             if (!\#(follow ? "true" : "false")) return {ok: true, reason: 'resolved'};

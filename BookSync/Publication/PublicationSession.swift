@@ -34,6 +34,7 @@ final class PublicationSession: EPUBNavigatorDelegate {
         let request: UUID
         let layout: CGSize
         let initialViewport: NavigatorViewport?
+        let renderedStart: Task<Viewport?, Never>
     }
     private var userDrag: UserDrag?
     private var pendingUserRequest: UUID?
@@ -41,9 +42,9 @@ final class PublicationSession: EPUBNavigatorDelegate {
     private(set) var confirmedViewport: Viewport?
     var hasPendingUserMove: Bool { pendingUserRequest == navigationRequest }
 
-    func beginClosing() {
+    func beginClosing(preservingExplicitCommand: Bool = false) {
         acceptingUserInput = false
-        if !hasPendingUserMove { cancelNavigation() }
+        if !hasPendingUserMove && !preservingExplicitCommand { cancelNavigation() }
     }
 
     private func finishUserRequest(_ request: UUID) {
@@ -56,18 +57,20 @@ final class PublicationSession: EPUBNavigatorDelegate {
         byID = Dictionary(uniqueKeysWithValues: sentences.map { ($0.id, $0) })
     }
 
-    func makeNavigator(initialLocation: Locator? = nil) throws -> EPUBNavigatorViewController {
+    func makeNavigator(initialLocation: Locator? = nil, preferences: EPUBPreferences = .init(columnCount: .one, fontSize: 1.0, scroll: false),
+                       editingActions: [EditingAction] = EditingAction.defaultActions) throws -> EPUBNavigatorViewController {
         let navigator = try EPUBNavigatorViewController(
             publication: publication,
             initialLocation: initialLocation,
-            config: .init(preferences: EPUBPreferences(columnCount: .one, fontSize: 1.0, scroll: false))
+            config: .init(preferences: preferences, editingActions: editingActions)
         )
         navigator.delegate = self
         dragToken = navigator.addObserver(.drag(onStart: { [weak self, weak navigator] _ in
             guard let self, let navigator, self.acceptingUserInput else { return false }
             self.cancelNavigation(); self.pendingUserRequest = self.navigationRequest; self.onUserBrowse?()
             self.userDrag = UserDrag(request: self.navigationRequest, layout: navigator.view.bounds.size,
-                                     initialViewport: navigator.viewport)
+                                     initialViewport: navigator.viewport,
+                                     renderedStart: Task { await self.viewport(in: navigator) })
             return false
         }, onEnd: { [weak self, weak navigator] _ in
             guard let self, let navigator else { return false }
@@ -107,6 +110,10 @@ final class PublicationSession: EPUBNavigatorDelegate {
                 guard navigationRequest == drag.request else { return }
                 try? await Task.sleep(for: .milliseconds(50))
             }
+            guard let renderedStart = await drag.renderedStart.value else {
+                if navigationRequest == drag.request { onUserMoveUnresolved?() }
+                return
+            }
             var previous: NavigatorViewport?
             var observedMovement = false
             for _ in 0..<20 {
@@ -119,6 +126,11 @@ final class PublicationSession: EPUBNavigatorDelegate {
                    let viewport = await viewport(in: navigator) {
                     guard navigationRequest == drag.request, navigator.view.bounds.size == drag.layout,
                           navigator.viewport == current, !isUserScrolling(navigator.view) else { return }
+                    // Readium can change the visible progression range when offscreen
+                    // content reflows, even though the reader is still on the same page.
+                    guard viewport.hasSameLayout(as: renderedStart), !viewport.isOnSamePage(as: renderedStart) else {
+                        onUserMoveCancelled?(); return
+                    }
                     confirmedViewport = viewport
                     onUserSettled?()
                     return
@@ -178,15 +190,16 @@ final class PublicationSession: EPUBNavigatorDelegate {
         return !Task.isCancelled && whileCurrent()
     }
 
+    static func webViews(in view: UIView) -> [WKWebView] {
+        (view as? WKWebView).map { [$0] } ?? view.subviews.flatMap { webViews(in: $0) }
+    }
+
     @discardableResult
     func clearHighlight(in navigator: EPUBNavigatorViewController, whileCurrent: () -> Bool = { true }) async -> Bool {
-        func webViews(_ view: UIView) -> [WKWebView] {
-            (view as? WKWebView).map { [$0] } ?? view.subviews.flatMap(webViews)
-        }
         // Readium can keep adjacent chapters loaded off screen. Clearing only
         // its current JavaScript context allows an old highlight to reappear.
         guard !Task.isCancelled, whileCurrent() else { return false }
-        return await Self.clearHighlights(in: webViews(navigator.view), whileCurrent: whileCurrent)
+        return await Self.clearHighlights(in: Self.webViews(in: navigator.view), whileCurrent: whileCurrent)
     }
 
     func highlight(_ sentenceID: String, in navigator: EPUBNavigatorViewController, following: Bool,
@@ -242,25 +255,30 @@ final class PublicationSession: EPUBNavigatorDelegate {
         return nil
     }
 
-    func go(to sentenceID: String, in navigator: EPUBNavigatorViewController, origin: ReaderNavigationOrigin) async throws {
+    func go(to sentenceID: String, in navigator: EPUBNavigatorViewController, origin: ReaderNavigationOrigin, decorate: Bool = true) async throws {
         guard navigator.publication === publication, let sentence = byID[sentenceID],
               let href = AnyURL(string: sentence.href) else { throw PublicationSessionError.unknownSentence }
         let request = UUID()
         navigationRequest = request
         lastNavigatorError = nil
         let resourceLocator = Locator(href: href, mediaType: .xhtml, locations: .init(progression: 0))
-        let script = try PreciseSentenceScript.make(sentence: sentence, scroll: navigator.presentation.scroll)
-        var resourceLoaded = false
+        let script = try PreciseSentenceScript.make(sentence: sentence, scroll: navigator.presentation.scroll,
+                                                    readerOperation: decorate ? nil : .navigate)
+        // A same-resource layout restore already has the correct DOM. Sending a
+        // second jump to progression zero can race the exact source scroll.
+        var resourceLoaded = !decorate && navigator.currentLocation?.href == href
         for _ in 0..<300 {
             try Task.checkCancellation()
             guard navigationRequest == request else { throw CancellationError() }
             if !resourceLoaded { resourceLoaded = await navigator.go(to: resourceLocator, options: .none) }
+            guard navigationRequest == request, !Task.isCancelled else { throw CancellationError() }
             guard lastNavigatorError == nil else { throw PublicationSessionError.unresolvedSource("navigator-error") }
             if resourceLoaded {
                 switch await navigator.evaluateJavaScript(script) {
                 case let .success(value):
                     if let result = value as? [String: Any] {
                         lastResolutionCode = result["reason"] as? String ?? "unknown"
+                        if lastResolutionCode == "resource" { resourceLoaded = false }
                         if result["ok"] as? Bool == true {
                             guard navigationRequest == request else { throw CancellationError() }
                             if origin == .user { onUserAnchor?(sentenceID) }
@@ -306,13 +324,19 @@ final class PublicationSession: EPUBNavigatorDelegate {
     }
 
     struct Viewport: Equatable {
-        fileprivate static let script = "[decodeURIComponent(location.pathname), scrollX, scrollY, innerWidth, innerHeight]"
+        static let script = "[decodeURIComponent(location.pathname), scrollX, scrollY, innerWidth, innerHeight]"
         let path: String
         private let x: Double, y: Double, width: Double, height: Double
 
         func hasSameLayout(as other: Viewport) -> Bool { width == other.width && height == other.height }
 
-        fileprivate init?(_ value: Any) {
+        func isOnSamePage(as other: Viewport) -> Bool {
+            guard path == other.path, width > 0, height > 0 else { return false }
+            return (x / width).rounded() == (other.x / width).rounded() &&
+                   (y / height).rounded() == (other.y / height).rounded()
+        }
+
+        init?(_ value: Any) {
             guard let parts = value as? [Any], parts.count == 5, let path = parts[0] as? String,
                   let x = parts[1] as? Double, let y = parts[2] as? Double,
                   let width = parts[3] as? Double, let height = parts[4] as? Double else { return nil }
@@ -328,7 +352,7 @@ final class PublicationSession: EPUBNavigatorDelegate {
 
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
         // Reflow, restore, and programmatic scroll also produce these callbacks.
-        // T09 will wire explicit user gestures; T11 owns persisted progress.
+        // Progress is emitted only by the originating user command or confirmed gesture.
     }
 
     func navigator(_ navigator: Navigator, presentExternalURL url: URL) {

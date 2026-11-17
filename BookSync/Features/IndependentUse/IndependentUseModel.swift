@@ -3,6 +3,7 @@ import BookSyncStorage
 import Foundation
 import ReadiumNavigator
 import ReadiumShared
+import UIKit
 
 struct IndependentAudioSaveCadence {
     private var baseline: Double
@@ -54,6 +55,7 @@ final class IndependentSessionWriter {
         guard time.isFinite, time >= 0 else { return }
         enqueue { $0.audioTime = time }
     }
+    func flush() async -> Bool { await tail?.value ?? true }
     @discardableResult func close() async -> Bool {
         accepting = false
         return await tail?.value ?? true
@@ -84,6 +86,17 @@ final class IndependentUseModel: ObservableObject {
     private let captureSentence: (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String?
     private var writer: IndependentSessionWriter?
     private var session: PublicationSession?
+    @Published private(set) var readerPreferences: ReaderPreferences
+    @Published private(set) var chapters: [ReaderChapter] = []
+    private let preferencesStore: ReaderPreferencesStore
+    private var readerAnchor: String?
+    private var readerIntent = UUID()
+    private var explicitReaderCommand: UUID?
+    @Published private(set) var savedSentenceFeedback: UUID?
+    private var feedbackExpiry: Task<Void, Never>?
+    private var layoutRequest = UUID()
+    private var rawContentsAnchor: Link?
+    private var lastLayoutError: String?
     private var pendingRestore: String?
     private var readerSaveTask: Task<Void, Never>?
     private var readerSaveToken = UUID()
@@ -99,8 +112,10 @@ final class IndependentUseModel: ObservableObject {
     private var ownsAudioSession = false
 
     init(id: UUID, mode: IndependentUseMode, repository: LibraryRepository,
+         preferencesStore: ReaderPreferencesStore = ReaderPreferencesStore(),
          captureSentence: @escaping (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String? = { await $0.firstFullyVisibleSentence(in: $1, at: $2) }) {
         self.id = id; self.mode = mode; self.repository = repository; self.captureSentence = captureSentence
+        self.preferencesStore = preferencesStore; readerPreferences = preferencesStore.load()
     }
     func open() async {
         let token = generation
@@ -128,12 +143,26 @@ final class IndependentUseModel: ObservableObject {
                 if let data = record.session.readerLocator, let string = String(data: data, encoding: .utf8),
                    let json = try? JSONValue(jsonString: string), let locator = try? Locator(json: json, warnings: nil),
                    session.publication.readingOrder.contains(where: { $0.href == locator.href.string }) {
-                    initial = locator
+                    // Restore EPUB IDs through the same checked path as Contents.
+                    // Readium's raw-fragment jump cannot safely handle every ID.
+                    if let id = locator.locations.fragments.first {
+                        var target = URLComponents()
+                        target.fragment = id
+                        if let encoded = target.percentEncodedFragment {
+                            rawContentsAnchor = Link(href: locator.href.string + "#" + encoded)
+                        }
+                        initial = locator.copy(locations: { $0.fragments = [] })
+                    } else { initial = locator }
                 }
-                let navigator = try session.makeNavigator(initialLocation: initial)
+                chapters = ReaderChapter.contents(session.publication.manifest.tableOfContents)
+                let style = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.traitCollection.userInterfaceStyle ?? .light
+                let navigator = try session.makeNavigator(initialLocation: initial, preferences: readerPreferences.epub(for: style),
+                    editingActions: EditingAction.defaultActions + [ReaderHostController.continueAction])
                 pendingRestore = record.session.sourceAnchor.flatMap { id in session.sentences.contains(where: { $0.id == id }) ? id : nil }
+                readerAnchor = pendingRestore
                 session.onUserBrowse = { [weak self] in
-                    self?.pendingRestore = nil
+                    self?.dismissSavedSentenceFeedback()
+                    self?.readerIntent = UUID(); self?.explicitReaderCommand = nil; self?.pendingRestore = nil
                 }
                 session.onUserPageTurn = { [weak self] locator in self?.save(locator) }
                 session.onUserSettled = { [weak self] in self?.save() }
@@ -176,7 +205,7 @@ final class IndependentUseModel: ObservableObject {
     }
     private typealias ReaderPosition = (data: Data, chapter: String?, progression: Double?)
 
-    private func saveRawPosition(_ locator: Locator) -> ReaderPosition? {
+    private func saveRawPosition(_ locator: Locator, anchor: String? = nil) -> ReaderPosition? {
         guard let string = try? locator.jsonString(), let data = string.data(using: .utf8) else { return nil }
         // The precise element locator deliberately has no chapter or total
         // progression. Read display metadata from Readium's current location,
@@ -194,15 +223,20 @@ final class IndependentUseModel: ObservableObject {
         let foundTitle = current?.title ?? session.map { title(in: $0.publication.manifest.tableOfContents) } ?? nil
         let chapter = foundTitle.flatMap { !$0.isEmpty && $0.utf8.count <= 512 ? $0 : nil }
         guard data.count <= 262_144 else { message = "Unable to save this reading position."; return nil }
-        writer?.readingPosition(data, chapter: chapter, progression: progression)
+        writer?.readingPosition(data, chapter: chapter, progression: progression, sourceAnchor: anchor)
+        readerAnchor = anchor; rawContentsAnchor = nil
         return (data, chapter, progression)
     }
 
-    private func save(_ locator: Locator? = nil) {
-        guard let session, let navigator, let confirmed = session.confirmedViewport else { return }
+    private func save(_ locator: Locator? = nil, chapter: (target: PublicationSession.ChapterTarget, link: Link)? = nil) {
+        guard let session, let navigator, let confirmed = chapter?.target.viewport ?? session.confirmedViewport else { return }
         cancelReaderSave()
         // Explicit page controls already have the locator, so persist it immediately.
-        let knownPosition = locator.flatMap(saveRawPosition)
+        let knownPosition = (chapter?.target.locator ?? locator).flatMap { saveRawPosition($0) }
+        if let chapter {
+            guard knownPosition != nil else { readerCaptureFailed = true; return }
+            rawContentsAnchor = chapter.link
+        }
         let token = readerSaveToken, captureSentence = captureSentence
         readerSavePending = true; readerCaptureFailed = false
         // Register both WebKit lookups before yielding to Back or a new user move.
@@ -223,12 +257,23 @@ final class IndependentUseModel: ObservableObject {
                         }
                     }
                     if let position {
-                        let anchor = await captureSentence(session, navigator, confirmed)
+                        let anchor: String?
+                        var rawOnly = false
+                        if let chapter {
+                            if let verified = try? await session.position(at: chapter.target, in: navigator) {
+                                anchor = verified.1; rawOnly = anchor == nil
+                            } else { anchor = nil }
+                        } else {
+                            anchor = await captureSentence(session, navigator, confirmed)
+                        }
                         let current = await session.viewport(in: navigator)
                         guard let self, self.readerSaveToken == token else { return }
-                        if let anchor, current == confirmed {
-                            self.writer?.readingPosition(position.data, chapter: position.chapter,
-                                                         progression: position.progression, sourceAnchor: anchor)
+                        if current == confirmed, anchor != nil || rawOnly {
+                            if let anchor {
+                                self.writer?.readingPosition(position.data, chapter: position.chapter,
+                                                             progression: position.progression, sourceAnchor: anchor)
+                                self.readerAnchor = anchor; self.rawContentsAnchor = nil
+                            }
                             self.readerSavePending = false
                             return
                         }
@@ -247,20 +292,175 @@ final class IndependentUseModel: ObservableObject {
         readerSaveToken = UUID(); readerSaveTask?.cancel(); readerSaveTask = nil; readerSavePending = false
     }
     func restore() async {
-        guard let anchor = pendingRestore, let session, let navigator else { return }
+        guard let session, let navigator else { return }
+        let token = readerIntent, layout = layoutRequest, anchor = pendingRestore
         pendingRestore = nil
-        let token = generation
-        do { try await session.go(to: anchor, in: navigator, origin: .restoration) }
-        catch is CancellationError { return }
-        catch {
-            guard generation == token, !Task.isCancelled else { return }
-            message = "Unable to restore the saved passage."
+        do {
+            try await session.waitForAppearance(readerPreferences, style: navigator.traitCollection.userInterfaceStyle,
+                    in: navigator, whileCurrent: { self.readerIntent == token && self.layoutRequest == layout })
+            guard readerIntent == token, layoutRequest == layout else { return }
+            if let anchor {
+                try await session.restoreReaderAnchor(anchor, in: navigator, origin: .restoration,
+                                                      whileCurrent: { self.readerIntent == token })
+            } else if let rawContentsAnchor {
+                try await session.openChapter(rawContentsAnchor, in: navigator)
+            } else if let initial = await session.firstFullyVisibleSentence(in: navigator), readerIntent == token, layoutRequest == layout {
+                readerAnchor = initial
+            }
+        } catch is CancellationError {} catch {
+            if token == readerIntent { message = "Unable to restore the saved passage." }
         }
     }
-    func page(_ forward: Bool) {
-        guard let session, let navigator else { return }
-        pendingRestore = nil
-        Task { _ = await session.turnPage(forward: forward, in: navigator) }
+
+    func setReaderPreferences(_ preferences: ReaderPreferences) async {
+        guard preferences.isSupported else { return }
+        await refreshReaderLayout(preferences: preferences)
+    }
+
+    func refreshReaderLayout(preferences requested: ReaderPreferences? = nil) async {
+        guard let session, let navigator, closingTask == nil else { return }
+        dismissSavedSentenceFeedback()
+        let layout = UUID(), user = readerIntent
+        layoutRequest = layout
+        func current() -> Bool {
+            layoutRequest == layout && readerIntent == user && closingTask == nil && !Task.isCancelled
+        }
+        func failure(_ text: String) { lastLayoutError = text; message = text }
+        let deadline = ContinuousClock.now + .seconds(3)
+        while explicitReaderCommand != nil || session.hasPendingUserMove || readerSavePending {
+            guard current() else { return }
+            guard ContinuousClock.now < deadline else { failure("Unable to change layout while saving this page."); return }
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+        guard current() else { return }
+        var anchor = readerAnchor
+        let raw = rawContentsAnchor
+        if anchor == nil, raw == nil { anchor = await session.firstFullyVisibleSentence(in: navigator) }
+        guard current() else { return }
+        readerAnchor = anchor
+        session.cancelNavigation()
+        let previous = readerPreferences, preferences = requested ?? previous
+        let style = navigator.traitCollection.userInterfaceStyle
+        navigator.submitPreferences(preferences.epub(for: style))
+        if requested != nil { readerPreferences = preferences; preferencesStore.save(preferences) }
+        do {
+            try await session.waitForAppearance(preferences, style: style, in: navigator, whileCurrent: current)
+        } catch {
+            if current() {
+                navigator.submitPreferences(previous.epub(for: style))
+                readerPreferences = previous; preferencesStore.save(previous)
+                failure("Unable to apply this appearance. Try again.")
+            }
+            return
+        }
+        do {
+            if let anchor, current() {
+                try await session.restoreReaderAnchor(anchor, in: navigator, origin: .layout, whileCurrent: current)
+            } else if let raw, current() {
+                try await session.openChapter(raw, in: navigator)
+            }
+            if current(), let lastLayoutError, message == lastLayoutError { message = nil; self.lastLayoutError = nil }
+        } catch {
+            if current() { failure("Unable to restore this passage after changing layout.") }
+        }
+    }
+
+    private enum ExplicitReaderCommand { case contents(Link), selection }
+
+    @discardableResult func navigateToChapter(_ chapter: ReaderChapter) -> Task<Void, Never> {
+        guard let link = chapter.link else { return Task {} }
+        return beginReaderCommand(.contents(link))
+    }
+
+    @discardableResult func continueFromSelection() -> Task<Void, Never> {
+        beginReaderCommand(.selection)
+    }
+
+    // Register at native activation, before Back or a trait callback can run.
+    // Both actions use the same three-second close handoff as settled page turns.
+    private func beginReaderCommand(_ command: ExplicitReaderCommand) -> Task<Void, Never> {
+        guard let session, let navigator, closingTask == nil else { return Task {} }
+        dismissSavedSentenceFeedback()
+        let token = UUID(), layout = layoutRequest
+        readerIntent = token; explicitReaderCommand = token; pendingRestore = nil
+        session.cancelNavigation()
+        return Task { [self] in
+            defer {
+                if explicitReaderCommand == token { explicitReaderCommand = nil }
+                if case .selection = command, savedSentenceFeedback != token {
+                    session.clearSavedSelection(token, in: navigator)
+                }
+            }
+            guard readerIntent == token else { return }
+            let locator: Locator, anchor: String
+            do {
+                switch command {
+                case let .contents(link):
+                    let target = try await session.openChapter(link, in: navigator)
+                    guard readerIntent == token else { return }
+                    // Once the target is verified it is a confirmed user page.
+                    // Its raw locator and pending exact capture survive no-op
+                    // input; a newly confirmed page replaces this same capture.
+                    save(chapter: (target, link))
+                    if !readerCaptureFailed { message = nil }
+                    await readerSaveTask?.value
+                    _ = await writer?.flush()
+                    return
+                case .selection:
+                    guard let selected = await session.selectedPosition(in: navigator, feedbackToken: token) else {
+                        throw PublicationSessionError.unresolvedSource("selection")
+                    }
+                    (locator, anchor) = selected
+                }
+                guard readerIntent == token else { return }
+                cancelReaderSave()
+                guard saveRawPosition(locator, anchor: anchor) != nil else {
+                    readerCaptureFailed = true
+                    return
+                }
+                readerCaptureFailed = false
+                let saved = await writer?.flush() == true
+                guard readerIntent == token else { return }
+                guard saved else {
+                    readerCaptureFailed = true
+                    message = "Unable to save position. Reopen this book to try again."
+                    return
+                }
+                navigator.clearSelection()
+                message = nil
+                guard closingTask == nil, layoutRequest == layout else { return }
+                // The bookmark is complete. Closing need not wait for the visual cue.
+                explicitReaderCommand = nil
+                savedSentenceFeedback = token
+                UIAccessibility.post(notification: .announcement, argument: "Reading position saved.")
+                feedbackExpiry = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(3))
+                    guard !Task.isCancelled, self?.savedSentenceFeedback == token else { return }
+                    self?.dismissSavedSentenceFeedback()
+                }
+                await session.markSavedSelection(token, in: navigator)
+            } catch {
+                guard readerIntent == token else { return }
+                if closingTask != nil { readerCaptureFailed = true }
+                switch command {
+                case .contents: message = "Unable to open this contents entry."
+                case .selection: message = "Select text within one visible sentence to continue."
+                }
+            }
+        }
+    }
+    func dismissSavedSentenceFeedback() {
+        guard let token = savedSentenceFeedback else { return }
+        feedbackExpiry?.cancel(); feedbackExpiry = nil
+        savedSentenceFeedback = nil
+        if let session, let navigator { session.clearSavedSelection(token, in: navigator) }
+    }
+
+    @discardableResult func page(_ forward: Bool) -> Task<Bool, Never>? {
+        guard let session, let navigator else { return nil }
+        dismissSavedSentenceFeedback()
+        readerIntent = UUID(); explicitReaderCommand = nil; pendingRestore = nil
+        return Task { await session.turnPage(forward: forward, in: navigator) }
     }
     func togglePlayback() {
         guard let player else { return }
@@ -309,9 +509,11 @@ final class IndependentUseModel: ObservableObject {
     // Called synchronously by onDisappear, before another destination can open.
     @discardableResult func beginClose() -> Task<Bool, Never> {
         if let closingTask { return closingTask }
+        dismissSavedSentenceFeedback()
         let key = handoffKey, token = UUID(), previous = Self.handoffs[key]?.task
-        generation = UUID()
-        session?.beginClosing()
+        generation = UUID(); layoutRequest = UUID()
+        if explicitReaderCommand == nil { readerIntent = UUID() }
+        session?.beginClosing(preservingExplicitCommand: explicitReaderCommand != nil)
         pause()
         if let observer, let player { player.removeTimeObserver(observer) }
         observer = nil; notifications.forEach(NotificationCenter.default.removeObserver); notifications.removeAll(); itemStatus = nil
@@ -322,10 +524,11 @@ final class IndependentUseModel: ObservableObject {
             // WebKit can stop responding while its view is disappearing. Bound
             // the join and invalidate its callback before allowing a new open.
             let deadline = ContinuousClock.now + .seconds(3)
-            while (session?.hasPendingUserMove == true || readerSavePending) && ContinuousClock.now < deadline {
+            while (session?.hasPendingUserMove == true || readerSavePending || explicitReaderCommand != nil) && ContinuousClock.now < deadline {
                 try? await Task.sleep(for: .milliseconds(50))
             }
-            let captureComplete = session?.hasPendingUserMove != true && !readerSavePending && !readerCaptureFailed
+            let captureComplete = session?.hasPendingUserMove != true && !readerSavePending && explicitReaderCommand == nil && !readerCaptureFailed
+            readerIntent = UUID(); explicitReaderCommand = nil
             if let navigator { session?.detach(from: navigator) }
             session?.onUserPageTurn = nil; session?.onUserSettled = nil; session?.onUserBrowse = nil
             session?.onUserMoveUnresolved = nil

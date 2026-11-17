@@ -346,7 +346,7 @@ cp BookSyncTests/Fixtures/EPUB/SourceMapping3.epub \
   "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.epub"
 cp BookSyncTests/Audio/Fixtures/AudioPulses.mp3 \
   "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.mp3"
-xcrun simctl launch --terminate-running "$BOOKSYNC_SIMULATOR_ID" \
+xcrun simctl launch --terminate-running-process "$BOOKSYNC_SIMULATOR_ID" \
   local.booksync.BookSync --preparation-review-fixture
 ```
 
@@ -367,6 +367,43 @@ xcodebuild -quiet -jobs 2 test -configuration Debug \
 The fixture remains available for another run. Delete its generated library entry
 through Book Details when finished; its originals are the two explicit fixture
 copies above. Do not use a private publication for screenshot-based UI tests.
+
+## Generated-media reader controls regression
+
+After the SourceMapping3 import above finishes, keep that library entry for the
+swipe case. Seed the additional generated ReaderControls EPUB with the same
+AudioPulses input. Wait for each import to finish before replacing its input:
+
+```sh
+cp BookSyncTests/Fixtures/EPUB/ReaderControls.epub \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.epub"
+xcrun simctl launch --terminate-running-process "$BOOKSYNC_SIMULATOR_ID" \
+  local.booksync.BookSync --preparation-review-fixture
+```
+
+Leave preparation stopped. The test simulator now has the two generated pairs.
+Run the controls flow alone, or select both classes for the combined regression:
+
+```sh
+xcodebuild -quiet -jobs 2 test -configuration Debug \
+  -project BookSync.xcodeproj -scheme BookSyncSwipeTests \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -parallel-testing-enabled NO \
+  -resultBundlePath LocalReports/ReaderControlsTests.xcresult \
+  -only-testing:BookSyncUITests/ReaderControlsUITests \
+  -only-testing:BookSyncUITests/IndependentReaderSwipeTests \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+The controls case uses native Contents/Appearance, a long-press sentence action,
+actual device rotation, rendering and reopen. It returns the owned test settings
+to System/100% and portrait after checking persistence. Both UI classes are
+simulator-only and require generated media. Use a new result-bundle name for each
+run. Delete only the generated library entries and explicit input copies when
+finished. The fixture generator is `Scripts/generate_reader_controls_fixture.py`;
+run it only when deliberately updating that reviewed fixture.
 
 ## Physical-device check
 

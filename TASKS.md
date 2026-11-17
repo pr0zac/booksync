@@ -23,7 +23,9 @@ pass.** The owner confirms iCloud/local import and relaunch; a native persistent
 library/review shell is implemented. T07 recoverable foreground preparation now
 passes short-public-sample device checks, including termination/resume and live
 progress. T08 library/details and basic independent Read/Listen now pass native,
-simulator, physical-device and owner checks. Next: T09 full reader controls.
+simulator, physical-device and owner checks. T09 reader controls now pass exact
+source/layout, native-menu, physical-device and owner checks, including visible
+confirmation after explicit sentence selection. Next: T10 standalone audio player.
 T06A current-file compatibility
 passes native/simulator checks and source-matched phone Files import.
 This changes development ordering,
@@ -1446,16 +1448,35 @@ the parked Python controller investigation is required by this sequence.
     T11/T12 synchronization remain open.
     [Verification report](docs/reports/t08-library-details.md).
 
-- [ ] **T09 — Build the standalone EPUB reader**
+- [x] **T09 — Build the standalone EPUB reader**
   - Depends on: T02, T05, T06. Covers: R03, R09; part of A08, A12.
   - Planned files: `BookSync/Features/Reader/`, `BookSyncTests/Reader/`,
     `BookSyncUITests/ReaderTests.swift`.
-  - [ ] Embed the proven navigator; add page turns, TOC, text size, themes, and
+  - [x] Embed the proven navigator; add page turns, TOC, text size, themes, and
     restoration from a persisted source locator.
-  - [ ] Emit user-settled reading anchors and explicit sentence selections with
+  - [x] Emit user-settled reading anchors and explicit sentence selections with
     event origins. Suppress progress events from layout/restoration/navigation.
   - Acceptance: actual publication content renders; inline/repeated-text locators
     survive font/orientation changes and reopen. Reading works before preparation.
+  - Verified: [reader-controls plan](docs/plans/2026-11-17-reader-controls.md)
+    adds native nested Contents, app-wide text size/System/Light/Dark and exact
+    native sentence selection. Source anchors survive layout/rotation/reopen;
+    invalid or excluded selections leave progress unchanged. Verified raw-only
+    pages remain readable. Confirmed work joins the existing bounded close and
+    single writer; stationary drags during repagination do not mint progress.
+    Successful explicit selection briefly marks its exact sentence and shows
+    “Reading position saved.” only after the durable write succeeds, with no
+    scroll, extra reading event or audio operation. Exact independent code/fix
+    reviews pass. Final simulator31 functions/43 invocations pass (1 unrelated
+    optional legacy skip), both real UI flows pass, and physical iPhone26
+    functions/36 invocations pass with0 failures/skips/warnings. Signed build/
+    signature pass; same3 phone entries remain. Owner confirms Contents,
+    appearance/rotation/reopen, selected-passage reopening and the installed
+    sentence highlight/confirmation. Only the2 owned generated simulator pairs
+    and3 verified test inputs are removed; its library returns to0 entries.
+    T09 acceptance passes; the single detailed task commit follows final evidence
+    review. T10/T11/T12 and full alignment-accuracy acceptance remain separate.
+    [Verification report](docs/reports/t09-reader.md).
 
 - [ ] **T10 — Build the standalone audio player**
   - Depends on: T03, T05, T06. Covers: R04; part of A07.

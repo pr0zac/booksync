@@ -5,10 +5,25 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+        B0900000000000000000000D = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Publication/PublicationSession+ReaderControls.swift"; sourceTree = SOURCE_ROOT; };
+        B0900000000000000000000E = { isa = PBXBuildFile; fileRef = B0900000000000000000000D; };
+        B09000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Reader/ReaderPreferences.swift"; sourceTree = SOURCE_ROOT; };
+        B09000000000000000000002 = { isa = PBXBuildFile; fileRef = B09000000000000000000001; };
+        B09000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Reader/ReaderControlsView.swift"; sourceTree = SOURCE_ROOT; };
+        B09000000000000000000004 = { isa = PBXBuildFile; fileRef = B09000000000000000000003; };
+        B09000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Reader/ReaderHostController.swift"; sourceTree = SOURCE_ROOT; };
+        B09000000000000000000006 = { isa = PBXBuildFile; fileRef = B09000000000000000000005; };
+        B09000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/ReaderHosted/ReaderControlsTests.swift"; sourceTree = SOURCE_ROOT; };
+        B09000000000000000000008 = { isa = PBXBuildFile; fileRef = B09000000000000000000007; };
+        B09000000000000000000009 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncUITests/ReaderControlsUITests.swift"; sourceTree = SOURCE_ROOT; };
+        B0900000000000000000000A = { isa = PBXBuildFile; fileRef = B09000000000000000000009; };
+        B0900000000000000000000B = { isa = PBXFileReference; lastKnownFileType = file; path = "BookSyncTests/Fixtures/EPUB/ReaderControls.epub"; sourceTree = SOURCE_ROOT; };
+        B0900000000000000000000C = { isa = PBXBuildFile; fileRef = B0900000000000000000000B; };
         B08100000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncUITests/IndependentReaderSwipeTests.swift"; sourceTree = SOURCE_ROOT; };
         B08100000000000000000002 = { isa = PBXBuildFile; fileRef = B08100000000000000000001; };
         B08100000000000000000003 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookSyncUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-        B08100000000000000000004 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B08100000000000000000002,); runOnlyForDeploymentPostprocessing = 0; };
+        B08100000000000000000004 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+                B0900000000000000000000A,B08100000000000000000002,); runOnlyForDeploymentPostprocessing = 0; };
         B08100000000000000000005 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         B08100000000000000000006 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         B08100000000000000000007 = { isa = PBXContainerItemProxy; containerPortal = "000000000000000000000064"; proxyType = 1; remoteGlobalIDString = "000000000000000000000050"; remoteInfo = BookSync; };
@@ -537,6 +552,7 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+                B09000000000000000000008,
                 B0800000000000000000000A,
                 B0800000000000000000000C,
 
@@ -633,6 +649,7 @@
 			"isa" = "PBXResourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+                B0900000000000000000000C,
 				"FC000000000000000000000E",
 				"FC0000000000000000000010",
 				"F9000000000000000000000C",
@@ -644,6 +661,13 @@
 			"isa" = "PBXGroup";
 			"sourceTree" = "<group>";
 			"children" = (
+                B0900000000000000000000D,
+                B09000000000000000000001,
+                B09000000000000000000003,
+                B09000000000000000000005,
+                B09000000000000000000007,
+                B09000000000000000000009,
+                B0900000000000000000000B,
                 B08100000000000000000001,
                 B08000000000000000000001,
                 B08000000000000000000003,
@@ -811,6 +835,10 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+                B0900000000000000000000E,
+                B09000000000000000000002,
+                B09000000000000000000004,
+                B09000000000000000000006,
                 B08000000000000000000002,
                 B08000000000000000000004,
                 B08000000000000000000006,

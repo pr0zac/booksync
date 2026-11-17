@@ -260,7 +260,10 @@ private final class IndependentFixtureToken {}
         var found = false
         for _ in 0..<45 {
             let revision = try await repository.load(record.id).session.eventRevision
-            model.page(true)
+            // A new WebKit resource can take longer to load than the exact-
+            // capture deadline. First require a genuinely confirmed page turn.
+            let turn = try #require(model.page(true))
+            try #require(await turn.value)
             for _ in 0..<150 where !gate.entered { try await Task.sleep(for: .milliseconds(20)) }
             try #require(gate.entered)
             for _ in 0..<100 {
@@ -329,7 +332,7 @@ private final class IndependentFixtureToken {}
     }
 
     enum DragInterruption: CaseIterable {
-        case cancelled, noMovement, programmatic, restoration, layout
+        case cancelled, noMovement, repagination, programmatic, restoration, layout
     }
 
     @Test(arguments: DragInterruption.allCases)
@@ -350,6 +353,7 @@ private final class IndependentFixtureToken {}
             try await Task.sleep(for: .milliseconds(100))
         }
         let before = try #require(navigator.viewport)
+        let renderedBefore = try #require(await session.viewport(in: navigator))
         // Deliver the DOM phases through Readium's actual WebKit input bridge.
         // Native pan takeover is covered separately by the simulator UI swipe.
         var began = false, cancelled = false
@@ -363,6 +367,23 @@ private final class IndependentFixtureToken {}
         switch interruption {
         case .cancelled:
             try await pointer("cancel", at: 80, in: navigator)
+        case .repagination:
+            // Late content changes the number of columns, while the original
+            // first page and the user's pointer stay in exactly the same place.
+            _ = try await navigator.evaluateJavaScript("""
+                (() => {
+                    const tail = document.createElement("section");
+                    for (let i = 0; i < 30; i++) {
+                        const p = document.createElement("p"); p.style.breakBefore = "column";
+                        p.textContent = "Late layout fixture."; tail.append(p);
+                    }
+                    document.body.append(tail); window.dispatchEvent(new Event("scroll")); return true;
+                })()
+                """).get()
+            for _ in 0..<40 where navigator.viewport == before { try await Task.sleep(for: .milliseconds(50)) }
+            try #require(navigator.viewport != before)
+            try #require(await session.viewport(in: navigator) == renderedBefore)
+            try await pointer("up", at: 80, in: navigator)
         case .noMovement:
             try await pointer("up", at: 80, in: navigator)
         case .programmatic, .restoration, .layout:
@@ -377,7 +398,7 @@ private final class IndependentFixtureToken {}
             for _ in 0..<40 where navigator.viewport == before { try await Task.sleep(for: .milliseconds(50)) }
             #expect(navigator.viewport != before)
         }
-        if interruption == .cancelled || interruption == .noMovement {
+        if interruption == .cancelled || interruption == .noMovement || interruption == .repagination {
             for _ in 0..<65 where !cancelled { try await Task.sleep(for: .milliseconds(50)) }
             #expect(cancelled)
         } else {
