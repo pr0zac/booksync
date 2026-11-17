@@ -101,6 +101,14 @@ private struct NativeSpeechAdapter: TimedTranscriptionProvider {
             }
         } catch { message = "Preparation could not be cancelled safely." }
     }
+    func delete(_ id: UUID) async throws {
+        let generation = activeBookID == id ? activeRun : nil
+        try await coordinator.delete(id)
+        if let generation {
+            if activeRun == generation { activeRun = nil; activeBookID = nil }
+            finishIdle(generation: generation)
+        }
+    }
     func startOver(_ id: UUID) async {
         do { try await coordinator.cancel(id); await start(id) }
         catch { message = "Preparation could not be restarted safely." }

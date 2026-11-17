@@ -324,6 +324,50 @@ Create `LocalReports/` first and use a new result-bundle filename for repeated r
 Expected: build/test success and the shared core suite passes on iOS. A simulator
 pass does not establish transcription or background behavior on a real phone.
 
+## Generated-media reader swipe regression
+
+`BookSyncSwipeTests` is a separate, opt-in simulator UI-test scheme. It drives an
+actual forward and backward swipe, returns to Book Details and opens Read again
+after each, then compares stable, nonblank rendered passages. It rewinds the
+generated pair to a verified opening before every run. The ordinary `BookSync`
+hosted-test scheme is unchanged.
+Use a test simulator with no personal media and the generated SourceMapping3 EPUB
+and AudioPulses MP3. This check does not run preparation or evaluate alignment.
+
+First build and install the Debug app on `BOOKSYNC_SIMULATOR_ID` using the commands
+above, then seed the existing DEBUG import route:
+
+```sh
+xcrun simctl install "$BOOKSYNC_SIMULATOR_ID" \
+  DerivedData/Build/Products/Debug-iphonesimulator/BookSync.app
+BOOKSYNC_TEST_CONTAINER=$(xcrun simctl get_app_container \
+  "$BOOKSYNC_SIMULATOR_ID" local.booksync.BookSync data)
+cp BookSyncTests/Fixtures/EPUB/SourceMapping3.epub \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.epub"
+cp BookSyncTests/Audio/Fixtures/AudioPulses.mp3 \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.mp3"
+xcrun simctl launch --terminate-running "$BOOKSYNC_SIMULATOR_ID" \
+  local.booksync.BookSync --preparation-review-fixture
+```
+
+Once the generated import opens Preparation, leave preparation stopped and run:
+
+```sh
+xcodebuild -quiet -jobs 2 test -configuration Debug \
+  -project BookSync.xcodeproj -scheme BookSyncSwipeTests \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -parallel-testing-enabled NO \
+  -resultBundlePath LocalReports/ReaderSwipeTests.xcresult \
+  -only-testing:BookSyncUITests/IndependentReaderSwipeTests \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+The fixture remains available for another run. Delete its generated library entry
+through Book Details when finished; its originals are the two explicit fixture
+copies above. Do not use a private publication for screenshot-based UI tests.
+
 ## Physical-device check
 
 The simplest route is Xcode Run on the connected phone using your signing team.

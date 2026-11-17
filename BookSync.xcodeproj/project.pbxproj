@@ -5,6 +5,63 @@
 	"objectVersion" = "60";
 	"archiveVersion" = "1";
 	"objects" = {
+        B08100000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncUITests/IndependentReaderSwipeTests.swift"; sourceTree = SOURCE_ROOT; };
+        B08100000000000000000002 = { isa = PBXBuildFile; fileRef = B08100000000000000000001; };
+        B08100000000000000000003 = { isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookSyncUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+        B08100000000000000000004 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B08100000000000000000002,); runOnlyForDeploymentPostprocessing = 0; };
+        B08100000000000000000005 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        B08100000000000000000006 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+        B08100000000000000000007 = { isa = PBXContainerItemProxy; containerPortal = "000000000000000000000064"; proxyType = 1; remoteGlobalIDString = "000000000000000000000050"; remoteInfo = BookSync; };
+        B08100000000000000000008 = { isa = PBXTargetDependency; target = "000000000000000000000050"; targetProxy = B08100000000000000000007; };
+        B08100000000000000000009 = {
+            isa = PBXNativeTarget; name = BookSyncUITests; productName = BookSyncUITests;
+            productType = "com.apple.product-type.bundle.ui-testing";
+            productReference = B08100000000000000000003;
+            buildConfigurationList = B0810000000000000000000A;
+            buildPhases = (B08100000000000000000004, B08100000000000000000005, B08100000000000000000006,);
+            buildRules = (); dependencies = (B08100000000000000000008,);
+        };
+        B0810000000000000000000A = { isa = XCConfigurationList; buildConfigurations = (B0810000000000000000000B, B0810000000000000000000C,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+        B0810000000000000000000B = { isa = XCBuildConfiguration; name = Debug;
+            baseConfigurationReference = FE0000000000000000000001;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = local.booksync.BookSyncUITests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = BookSync;
+                IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks",);
+            };
+        };
+        B0810000000000000000000C = { isa = XCBuildConfiguration; name = Release;
+            baseConfigurationReference = FE0000000000000000000001;
+            buildSettings = {
+                ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = local.booksync.BookSyncUITests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1; TEST_TARGET_NAME = BookSync;
+                IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks",);
+            };
+        };
+        B08000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/IndependentUse/IndependentUseView.swift"; sourceTree = SOURCE_ROOT; };
+        B08000000000000000000002 = { isa = PBXBuildFile; fileRef = B08000000000000000000001; };
+        B08000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/IndependentUse/IndependentUseModel.swift"; sourceTree = SOURCE_ROOT; };
+        B08000000000000000000004 = { isa = PBXBuildFile; fileRef = B08000000000000000000003; };
+        B08000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/PairDetails/PairDetailsView.swift"; sourceTree = SOURCE_ROOT; };
+        B08000000000000000000006 = { isa = PBXBuildFile; fileRef = B08000000000000000000005; };
+        B08000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Publication/PublicationCoverLoader.swift"; sourceTree = SOURCE_ROOT; };
+        B08000000000000000000008 = { isa = PBXBuildFile; fileRef = B08000000000000000000007; };
+        B08000000000000000000009 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/IndependentUseHosted/IndependentUseTests.swift"; sourceTree = SOURCE_ROOT; };
+        B0800000000000000000000A = { isa = PBXBuildFile; fileRef = B08000000000000000000009; };
+        B0800000000000000000000B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSyncTests/LibraryHosted/LibraryPresentationTests.swift"; sourceTree = SOURCE_ROOT; };
+        B0800000000000000000000C = { isa = PBXBuildFile; fileRef = B0800000000000000000000B; };
         B07000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BookSync/Features/Preparation/PreparationView.swift"; sourceTree = SOURCE_ROOT; };
         B07000000000000000000002 = { isa = PBXBuildFile; fileRef = B07000000000000000000001; };
         B07000000000000000000003 = { isa = XCSwiftPackageProductDependency; package = "000000000000000000000006"; productName = BookSyncPreparation; };
@@ -394,6 +451,7 @@
 				"FB0000000000000000000001",
 			);
 			"targets" = (
+                B08100000000000000000009,
 				"000000000000000000000050",
 				"000000000000000000000051",
 			);
@@ -410,6 +468,7 @@
 				"LastUpgradeCheck" = "2720";
 				"BuildIndependentTargetsInParallel" = "YES";
 				"TargetAttributes" = {
+                    B08100000000000000000009 = { CreatedOnToolsVersion = "27.2"; TestTargetID = "000000000000000000000050"; };
 					"000000000000000000000051" = {
 						"TestTargetID" = "000000000000000000000050";
 						"CreatedOnToolsVersion" = "27.2";
@@ -478,6 +537,9 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+                B0800000000000000000000A,
+                B0800000000000000000000C,
+
 				"A04D04C0C8E24230A04F0012",
 				"E871252A7CF1B313530975B1",
 				"365449629F0A0B71EF4324C1",
@@ -529,6 +591,7 @@
 			"isa" = "PBXGroup";
 			"name" = "Products";
 			"children" = (
+                B08100000000000000000003,
 				"000000000000000000000004",
 				"000000000000000000000005",
 			);
@@ -581,6 +644,14 @@
 			"isa" = "PBXGroup";
 			"sourceTree" = "<group>";
 			"children" = (
+                B08100000000000000000001,
+                B08000000000000000000001,
+                B08000000000000000000003,
+                B08000000000000000000005,
+                B08000000000000000000007,
+                B08000000000000000000009,
+                B0800000000000000000000B,
+
 				"2EEFE22B6B0381545C25C99F",
 				"A04D04C0C8E24230A04F0011",
 				"60D279E8205FE968BBACDB54",
@@ -740,6 +811,11 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+                B08000000000000000000002,
+                B08000000000000000000004,
+                B08000000000000000000006,
+                B08000000000000000000008,
+
 				"12ED04DBADAC418983F670B2",
                 D01000000000000000000004,
                 D03000000000000000000002,

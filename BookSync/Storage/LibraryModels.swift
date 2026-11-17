@@ -18,6 +18,9 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var canonicalSentence: String?
     public var lastTrustedSentence: String?
     public var resumeTime: Double?
+    public var lastUsedAt: Date?
+    public var readerChapter: String?
+    public var readerProgression: Double?
     public var eventRevision: UInt64
     public init(mode: String, readerLocator: Data? = nil, sourceAnchor: String? = nil, audioTime: Double? = nil, canonicalSentence: String? = nil, lastTrustedSentence: String? = nil, resumeTime: Double? = nil, eventRevision: UInt64 = 0) {
         self.mode = mode; self.readerLocator = readerLocator; self.sourceAnchor = sourceAnchor; self.audioTime = audioTime; self.canonicalSentence = canonicalSentence; self.lastTrustedSentence = lastTrustedSentence; self.resumeTime = resumeTime; self.eventRevision = eventRevision

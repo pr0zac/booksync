@@ -22,7 +22,9 @@ Measured phone latency and gesture/route checks remain pending.
 pass.** The owner confirms iCloud/local import and relaunch; a native persistent
 library/review shell is implemented. T07 recoverable foreground preparation now
 passes short-public-sample device checks, including termination/resume and live
-progress. Next: full T08 library/status/details. T06A current-file compatibility
+progress. T08 library/details and basic independent Read/Listen now pass native,
+simulator, physical-device and owner checks. Next: T09 full reader controls.
+T06A current-file compatibility
 passes native/simulator checks and source-matched phone Files import.
 This changes development ordering,
 not the full feasibility or accuracy acceptance targets.
@@ -1414,16 +1416,35 @@ the parked Python controller investigation is required by this sequence.
 
 ## Milestone 2 — Read and listen independently
 
-- [ ] **T08 — Build the local library and pair details screens**
+- [x] **T08 — Build the local library and pair details screens**
   - Depends on: T05, T06, T07. Covers: R01, R02, R09.
   - Planned files: `BookSync/Features/Library/`, `BookSync/Features/PairDetails/`,
     `BookSyncUITests/LibraryTests.swift`.
-  - [ ] Show pairs, covers/title fallback, last use/mode, chapter/progress, and
+  - [x] Show pairs, covers/title fallback, last use/mode, chapter/progress, and
     preparation status. Link import, preparation, reader/player, and details.
-  - [ ] Show separate preparation/coverage/completion indicators; expose retry,
+  - [x] Show separate preparation/coverage/completion indicators; expose retry,
     storage usage, and actionable errors without exposing pipeline jargon.
   - Acceptance: library state survives relaunch; empty, preparing, ready, gap,
     and failed entries display the correct actions and independent-use status.
+  - Verified: [native library/details plan](docs/plans/2026-11-17-library-details.md)
+    adds ID-driven details, bounded local covers, real storage/delete controls,
+    separate preparation/timing/independent progress, and basic production Read/
+    Listen entry points. Full T09/T10 controls and T11/T12 synchronization remain
+    separate. Full native229 functions, combined simulator48/54 runs and selected
+    phone45 functions pass; signed build/signature and independent code/fix review
+    pass. Generated light/dark/large-type and full empty/populated library checked.
+    Owner audible Listen/paused-time restoration and generated-book deletion
+    pass. The swipe fix joins pending settlement/capture on close and preserves
+    the confirmed passage across canceled/no-op input. Independent exact review
+    passes; final simulator20 functions/27 invocations pass (one unrelated opt-in
+    skip), two complete forward/backward swipe UI runs pass, and final physical
+    iPhone15 functions/20 invocations pass without failures/skips/warnings.
+    The owner confirms both forward and backward swipes reopen at the correct
+    passage on the installed fix; listening restoration and confirmed deletion
+    also pass. The same3 phone entries remain. T08 acceptance is complete; the
+    task commit follows exact final status review. Full T09/T10 controls and
+    T11/T12 synchronization remain open.
+    [Verification report](docs/reports/t08-library-details.md).
 
 - [ ] **T09 — Build the standalone EPUB reader**
   - Depends on: T02, T05, T06. Covers: R03, R09; part of A08, A12.

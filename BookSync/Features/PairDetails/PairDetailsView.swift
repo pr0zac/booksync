@@ -1,0 +1,113 @@
+import BookSyncStorage
+import SwiftUI
+
+func preparationStatus(_ status: String) -> String {
+    switch status {
+    case "queued": "Queued"; case "preparing": "Preparing"; case "paused": "Paused"
+    case "interrupted": "Interrupted"; case "failed": "Failed"; case "ready": "Ready"
+    case "readyWithGaps": "Ready with gaps"; case "needsAttention": "Needs attention"
+    case "cancelled": "Cancelled"; default: "Not prepared"
+    }
+}
+func timingStatus(_ book: LibraryRecord) -> String {
+    guard book.map != nil else { return "Not available" }
+    switch book.job.status {
+    case "ready": return "Available"
+    case "readyWithGaps": return "Available with gaps"
+    case "needsAttention": return "Needs attention"
+    default: return "Previous timing retained"
+    }
+}
+struct BookCover: View {
+    let book: LibraryRecord
+    let repository: LibraryRepository
+    @State private var image: UIImage?
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().scaledToFit() }
+            else { Image(systemName: "book.closed.fill").resizable().scaledToFit().padding(12).foregroundStyle(.secondary) }
+        }
+        .frame(width: 58, height: 78).background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+        .accessibilityHidden(true)
+        .task(id: book.id) {
+            guard let urls = try? await repository.sourceURLs(book.id) else { return }
+            image = await PublicationCoverLoader.shared.cover(id: book.id, url: urls.book)
+        }
+    }
+}
+struct PairDetailsView: View {
+    let id: UUID
+    let library: LibraryModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var storage: Int64?
+    @State private var storageFailed = false
+    @State private var confirmDelete = false
+    @State private var deleting = false
+    @State private var error: String?
+    private var book: LibraryRecord? { library.books.first { $0.id == id } }
+    var body: some View {
+        Group {
+            if let book, let repository = library.repository, let preparation = library.preparation {
+                List {
+                    Section {
+                        HStack(alignment: .top) {
+                            BookCover(book: book, repository: repository)
+                            VStack(alignment: .leading) {
+                                Text(book.title).font(.title2.bold())
+                                if let author = book.author { Text(author).foregroundStyle(.secondary) }
+                            }
+                        }
+                        NavigationLink { IndependentUseView(bookID: id, mode: .reading, repository: repository) } label: { Label("Read", systemImage: "book") }
+                        NavigationLink { IndependentUseView(bookID: id, mode: .listening, repository: repository) } label: { Label("Listen", systemImage: "headphones") }
+                    }
+                    Section("Preparation") {
+                        LabeledContent("Status", value: library.needsAttention(id) ? "Needs attention" : preparationStatus(book.job.status))
+                        LabeledContent("Experimental timing", value: library.needsAttention(id) ? "Unavailable — needs attention" : timingStatus(book))
+                        NavigationLink("Preparation and retry") { PreparationView(book: book, model: preparation) { await library.refresh() } }
+                    }
+                    Section("Independent positions") {
+                        LabeledContent("Last used", value: book.session.lastUsedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unavailable")
+                        LabeledContent("Mode", value: book.session.lastUsedAt == nil ? "Unavailable" : book.session.mode.capitalized)
+                        LabeledContent("Reading", value: book.session.readerProgression.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "Unavailable")
+                        if let chapter = book.session.readerChapter { LabeledContent("Chapter", value: chapter) }
+                        LabeledContent("Listening", value: book.session.audioTime.map { Duration.seconds($0).formatted(.time(pattern: .hourMinuteSecond)) } ?? "Unavailable")
+                        Text("These positions are independent until synchronization is available.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Section("Storage") {
+                        if let storage { LabeledContent("App storage", value: ByteCountFormatter.string(fromByteCount: storage, countStyle: .file)) }
+                        else if storageFailed { Text("Storage usage is unavailable. Try again."); Button("Retry storage") { Task { await loadStorage() } } }
+                        else { ProgressView("Calculating storage") }
+                        Button("Delete Book", role: .destructive) { confirmDelete = true }.disabled(deleting)
+                        Text("Deleting removes the app's copies and preparation data. Your original files remain where you selected them. Existing device backups are not changed.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }.navigationTitle("Book Details")
+                .task(id: id) {
+                    while !Task.isCancelled {
+                        await library.refresh()
+                        await loadStorage()
+                        try? await Task.sleep(for: .seconds(2))
+                    }
+                }
+                .confirmationDialog("Delete this book?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("Delete Book", role: .destructive) { Task { await delete(preparation) } }
+                } message: { Text("The app's copies and preparation data will be removed. Your original files will remain.") }
+            } else { ContentUnavailableView("Book unavailable", systemImage: "exclamationmark.triangle", description: Text("Return to the library and try again.")) }
+        }
+        .alert("Book Details", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") { error = nil } } message: { Text(error ?? "") }
+    }
+    private func loadStorage() async {
+        guard let repository = library.repository else { return }
+        do { storage = try await repository.storageUsage(id); storageFailed = false }
+        catch { storage = nil; storageFailed = true }
+    }
+    private func delete(_ preparation: PreparationModel) async {
+        deleting = true; defer { deleting = false }
+        do {
+            try await preparation.delete(id)
+            PublicationCoverLoader.shared.remove(id)
+            library.forget(id)
+            await library.refresh()
+            dismiss()
+        } catch { self.error = "This book could not be deleted. Please try again." }
+    }
+}

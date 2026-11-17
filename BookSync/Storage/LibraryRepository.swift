@@ -94,7 +94,7 @@ public actor LibraryRepository {
         guard r.schema == 1 else { throw LibraryError.unsupportedSchema }
         guard bounded(r.title), bounded(r.author), r.duration.isFinite, r.duration > 0, validSource(r.book), validSource(r.audio),
               ["reading", "listening"].contains(r.session.mode), bounded(r.session.sourceAnchor), bounded(r.session.canonicalSentence), bounded(r.session.lastTrustedSentence), (r.session.readerLocator?.count ?? 0) <= 262_144,
-              time(r.session.audioTime), time(r.session.resumeTime), ["notPrepared", "queued", "preparing", "paused", "interrupted", "cancelled", "failed", "ready", "readyWithGaps", "needsAttention"].contains(r.job.status), ["notStarted", "extractingBookText", "preparingAudio", "transcribing", "aligning", "validating"].contains(r.job.stage), bounded(r.job.pipelineVersion), bounded(r.job.provider), bounded(r.job.checkpointIdentity), bounded(r.job.errorCode, 64),
+              time(r.session.audioTime), time(r.session.resumeTime), bounded(r.session.readerChapter), r.session.readerProgression.map({ $0.isFinite && (0...1).contains($0) }) ?? true, r.session.lastUsedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true, ["notPrepared", "queued", "preparing", "paused", "interrupted", "cancelled", "failed", "ready", "readyWithGaps", "needsAttention"].contains(r.job.status), ["notStarted", "extractingBookText", "preparingAudio", "transcribing", "aligning", "validating"].contains(r.job.stage), bounded(r.job.pipelineVersion), bounded(r.job.provider), bounded(r.job.checkpointIdentity), bounded(r.job.errorCode, 64),
               r.job.completedWindows >= 0, r.job.totalWindows.map({ $0 >= r.job.completedWindows }) ?? true, r.job.elapsed.isFinite, r.job.elapsed >= 0,
               r.createdAt.timeIntervalSince1970.isFinite, r.updatedAt.timeIntervalSince1970.isFinite else { throw LibraryError.invalidRecord }
         if let map = r.map { guard validSource(map.file), map.file.byteCount <= maxMap, map.provenance.bookSHA256 == r.book.sha256, map.provenance.audioSHA256 == r.audio.sha256, map.provenance.audioDuration == r.duration else { throw LibraryError.invalidRecord } }
@@ -149,6 +149,37 @@ public actor LibraryRepository {
         guard current.schema == updated.schema, current.book == updated.book, current.audio == updated.audio, current.audioFormat == updated.audioFormat, current.duration == updated.duration, current.createdAt == updated.createdAt, current.map == updated.map else { throw LibraryError.invalidRecord }
         var next = updated; guard next.revision < UInt64.max else { throw LibraryError.invalidRecord }; next.revision += 1; next.updatedAt = Date()
         try write(next, to: path("Books", next.id.uuidString, "record.json")); return next
+    }
+    public func updateSession(_ id: UUID, session: SessionSnapshot, expectedEventRevision: UInt64) throws -> LibraryRecord {
+        var current = try record(id)
+        guard current.session.eventRevision == expectedEventRevision,
+              expectedEventRevision < UInt64.max,
+              session.eventRevision == expectedEventRevision + 1 else { throw LibraryError.staleRevision }
+        current.session = session
+        return try update(current, expectedRevision: current.revision)
+    }
+    public func storageUsage(_ id: UUID) throws -> Int64 {
+        _ = try record(id)
+        let directory = try path("Books", id.uuidString)
+        var pending = [directory], count = 0, total: Int64 = 0
+        while let item = pending.popLast() {
+            count += 1
+            guard count <= 100_000 else { throw LibraryError.resourceLimit }
+            try Self.checkPath(item)
+            let attrs = try fm.attributesOfItem(atPath: item.path)
+            switch attrs[.type] as? FileAttributeType {
+            case .typeDirectory:
+                let children = try fm.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)
+                guard children.count <= 100_000 - count - pending.count else { throw LibraryError.resourceLimit }
+                pending.append(contentsOf: children)
+            case .typeRegular:
+                guard let size = attrs[.size] as? NSNumber, size.int64Value >= 0 else { throw LibraryError.invalidRecord }
+                let (sum, overflow) = total.addingReportingOverflow(size.int64Value)
+                guard !overflow else { throw LibraryError.resourceLimit }; total = sum
+            default: throw LibraryError.unsafePath
+            }
+        }
+        return total
     }
     public func claimPreparation(_ token: UUID, for id: UUID) throws {
         guard preparationOwner == nil else { throw LibraryError.staleRevision }

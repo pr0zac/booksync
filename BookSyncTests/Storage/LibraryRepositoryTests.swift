@@ -281,4 +281,61 @@ import BookSyncAlignment
     }
     #endif
 
+    @Test func sessionCASPreservesJobMapAndIndependentPositionsAcrossReopen() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let published = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        let job = JobSnapshot(status: "preparing", stage: "aligning")
+        _ = try await repo.updateJob(original.id, job: job)
+        var session = original.session
+        let priorAudioTime = session.audioTime
+        let openedAt = Date(timeIntervalSince1970: 1000)
+        session.mode = "reading"; session.readerLocator = Data("location".utf8)
+        session.readerChapter = "Chapter 2"; session.readerProgression = 0.25
+        session.lastUsedAt = openedAt; session.eventRevision += 1
+        let saved = try await repo.updateSession(original.id, session: session, expectedEventRevision: original.session.eventRevision)
+        #expect(saved.job == job)
+        #expect(saved.map == published.map)
+        #expect(saved.session.audioTime == priorAudioTime)
+        await #expect(throws: LibraryError.staleRevision) {
+            try await repo.updateSession(original.id, session: session, expectedEventRevision: original.session.eventRevision)
+        }
+        let reopened = try await LibraryRepository(root: dir).load(original.id)
+        #expect(reopened.session.lastUsedAt == openedAt)
+        #expect(reopened.session.readerLocator == Data("location".utf8))
+        #expect(reopened.session.readerProgression == 0.25)
+    }
+    @Test func olderSessionAndStorageUsage() async throws {
+        let legacy = Data("{\"mode\":\"reading\",\"eventRevision\":0}".utf8)
+        let session = try JSONDecoder().decode(SessionSnapshot.self, from: legacy)
+        #expect(session.lastUsedAt == nil)
+        #expect(session.readerChapter == nil)
+        #expect(session.readerProgression == nil)
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let saved = try await pair(repo)
+        let processing = try await repo.processingDirectory(saved.id)
+        try Data(repeating: 0, count: 13).write(to: processing.appendingPathComponent("data"))
+        let bookDir = dir.appendingPathComponent("Books/\(saved.id.uuidString)")
+        let recordSize = try #require((FileManager.default.attributesOfItem(atPath: bookDir.appendingPathComponent("record.json").path)[.size] as? NSNumber)?.int64Value)
+        #expect(try await repo.storageUsage(saved.id) == recordSize + 4 + 5 + 13)
+        try FileManager.default.createSymbolicLink(at: processing.appendingPathComponent("link"), withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
+        await #expect(throws: LibraryError.unsafePath) { try await repo.storageUsage(saved.id) }
+    }
+
+    @Test func sessionRejectsInvalidProgressAndRevision() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir); let original = try await pair(repo)
+        var session = original.session
+        session.eventRevision += 1; session.readerProgression = 1.1
+        await #expect(throws: LibraryError.invalidRecord) {
+            try await repo.updateSession(original.id, session: session, expectedEventRevision: original.session.eventRevision)
+        }
+        session.readerProgression = 0.5; session.eventRevision += 1
+        await #expect(throws: LibraryError.staleRevision) {
+            try await repo.updateSession(original.id, session: session, expectedEventRevision: original.session.eventRevision)
+        }
+        #expect(try await repo.load(original.id).session == original.session)
+    }
+
 }

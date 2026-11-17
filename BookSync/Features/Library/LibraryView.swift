@@ -12,6 +12,7 @@ import SwiftUI
     private var startupIssues: [LibraryIssue] = []
     init(root: URL? = nil) { self.root = root }
     func needsAttention(_ id: UUID) -> Bool { startupIssues.contains { $0.id == id } }
+    func forget(_ id: UUID) { startupIssues.removeAll { $0.id == id }; books.removeAll { $0.id == id } }
     func start() async {
         guard repository == nil else { return }
         loading = true
@@ -49,16 +50,16 @@ struct LibraryView: View {
                 if model.loading { ProgressView("Opening library") }
                 else if model.books.isEmpty {
                     ContentUnavailableView {
-                        Label("No books yet", systemImage: "book.and.headphones")
+                        Label("No books yet", systemImage: "book")
                     } description: { Text("Pair an EPUB with its audiobook to keep your place.") }
                     actions: { Button("Add Book") { adding = true }.buttonStyle(.borderedProminent).disabled(model.repository == nil) }
                 } else {
                     List(model.books) { book in
-                        Button { selectedID = book.id } label: { VStack(alignment: .leading, spacing: 4) {
-                            Text(book.title).font(.headline)
-                            if let author = book.author { Text(author).foregroundStyle(.secondary) }
-                            Label(model.needsAttention(book.id) ? "Needs attention" : libraryStatus(book.job.status), systemImage: model.needsAttention(book.id) ? "exclamationmark.triangle" : "clock").font(.caption).foregroundStyle(.secondary)
-                        }.padding(.vertical, 4) }.foregroundStyle(.primary)
+                        Button { selectedID = book.id } label: {
+                            if let repository = model.repository {
+                                LibraryRow(book: book, repository: repository, needsAttention: model.needsAttention(book.id))
+                            }
+                        }.foregroundStyle(.primary)
                     }
                 }
             }
@@ -83,17 +84,7 @@ struct LibraryView: View {
                 }
             }
             .navigationDestination(item: $selectedID) { id in
-                if let book = model.books.first(where: { $0.id == id }) {
-                    List {
-                        LabeledContent("Title", value: book.title)
-                        if let author = book.author { LabeledContent("Author", value: author) }
-                        LabeledContent("Status", value: model.needsAttention(book.id) ? "Needs attention" : libraryStatus(book.job.status))
-                        LabeledContent("Audiobook", value: book.audioFormat.rawValue.uppercased())
-                        if let preparation = model.preparation {
-                            NavigationLink("Preparation") { PreparationView(book: book, model: preparation) { await model.refresh() } }
-                        }
-                    }.navigationTitle("Book Details")
-                }
+                PairDetailsView(id: id, library: model)
             }
             .task {
                 await model.start()
@@ -126,12 +117,6 @@ struct LibraryView: View {
             } message: { Text(model.error ?? "") }
         }
     }
-    private func libraryStatus(_ status: String) -> String {
-        switch status {
-        case "preparing": "Preparing"; case "paused": "Paused"; case "interrupted": "Interrupted"; case "failed", "needsAttention": "Needs attention"
-        case "ready": "Ready"; case "readyWithGaps": "Ready with gaps"; case "cancelled": "Cancelled"; case "queued": "Queued"; default: "Not prepared"
-        }
-    }
     private var fixture: (book: URL, audio: URL)? {
         #if DEBUG
         if (CommandLine.arguments.contains("--import-review-fixture") || CommandLine.arguments.contains("--preparation-review-fixture")),
@@ -143,4 +128,28 @@ struct LibraryView: View {
         return nil
     }
 
+}
+
+
+struct LibraryRow: View {
+    let book: LibraryRecord
+    let repository: LibraryRepository
+    let needsAttention: Bool
+    @State private var storage: Int64?
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            BookCover(book: book, repository: repository)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.title).font(.headline)
+                if let author = book.author { Text(author).foregroundStyle(.secondary) }
+                Label(needsAttention ? "Needs attention" : preparationStatus(book.job.status), systemImage: "clock").font(.caption)
+                Text(book.session.lastUsedAt.map { "\(book.session.mode.capitalized) · \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ((book.session.readerLocator != nil || book.session.audioTime != nil) ? "Saved position · Date unavailable" : "Not used yet")).font(.caption).foregroundStyle(.secondary)
+                if let chapter = book.session.readerChapter { Text(chapter).font(.caption).foregroundStyle(.secondary) }
+                if let progress = book.session.readerProgression { Text("Reading \(progress.formatted(.percent.precision(.fractionLength(0))))").font(.caption).foregroundStyle(.secondary) }
+                if let time = book.session.audioTime { Text("Listening \(Duration.seconds(time).formatted(.time(pattern: .hourMinuteSecond)))").font(.caption).foregroundStyle(.secondary) }
+                Text(storage.map { "Storage \(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))" } ?? "Storage unavailable").font(.caption).foregroundStyle(.secondary)
+            }
+        }.padding(.vertical, 4)
+        .task(id: book.revision) { storage = try? await repository.storageUsage(book.id) }
+    }
 }

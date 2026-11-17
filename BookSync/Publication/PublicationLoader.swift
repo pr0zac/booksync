@@ -7,13 +7,31 @@ import Foundation
 extension PublicationSession {
     /// Opens an app-owned EPUB after import or a bundled test fixture.
     static func open(file url: URL) async throws -> PublicationSession {
-        guard url.isFileURL, let file = FileURL(url: url),
-              let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-              size <= 64 * 1024 * 1024 else { throw PublicationSessionError.resourceLimit }
+        let publication = try await openValidatedPublication(file: url)
         let hashTask = Task.detached { try FileFingerprint.sha256(url) }
         let fingerprint = try await withTaskCancellationHandler {
             try await hashTask.value
         } onCancel: { hashTask.cancel() }
+        var sentences: [IndexedSentence] = []
+        for link in publication.readingOrder {
+            try Task.checkCancellation()
+            guard link.mediaType?.isHTML == true else { continue }
+            guard let resource = publication.get(link) else { throw PublicationSessionError.unsupportedPublication }
+            let data = try await resource.read().get()
+            guard let html = String(data: data, encoding: .utf8) else { throw PublicationSessionError.unsupportedEncoding }
+            let href = link.href
+            sentences += try await Task.detached {
+                try HTMLSentenceIndexer.index(html: html, href: href, fingerprint: fingerprint)
+            }.value
+        }
+        guard !sentences.isEmpty else { throw PublicationSessionError.unsupportedPublication }
+        return PublicationSession(publication: publication, sentences: sentences)
+    }
+    /// Opens with the same archive and local-resource policy without indexing text.
+    static func openValidatedPublication(file url: URL) async throws -> Publication {
+        guard url.isFileURL, let file = FileURL(url: url),
+              let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              size <= 64 * 1024 * 1024 else { throw PublicationSessionError.resourceLimit }
         let retriever = AssetRetriever(
             formatSniffer: DefaultFormatSniffer(), resourceFactory: LocalPublicationResourceFactory(),
             archiveOpener: DefaultArchiveOpener()
@@ -38,21 +56,9 @@ extension PublicationSession {
         guard !publication.isRestricted, publication.metadata.layout != .fixed else {
             throw PublicationSessionError.unsupportedPublication
         }
-        var sentences: [IndexedSentence] = []
-        for link in publication.readingOrder {
-            try Task.checkCancellation()
-            guard link.mediaType?.isHTML == true else { continue }
-            guard let resource = publication.get(link) else { throw PublicationSessionError.unsupportedPublication }
-            let data = try await resource.read().get()
-            guard let html = String(data: data, encoding: .utf8) else { throw PublicationSessionError.unsupportedEncoding }
-            let href = link.href
-            sentences += try await Task.detached {
-                try HTMLSentenceIndexer.index(html: html, href: href, fingerprint: fingerprint)
-            }.value
-        }
-        guard !sentences.isEmpty else { throw PublicationSessionError.unsupportedPublication }
-        return PublicationSession(publication: publication, sentences: sentences)
+        return publication
     }
+
 }
 
 private struct LocalPublicationResourceFactory: ResourceFactory {

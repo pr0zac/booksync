@@ -20,7 +20,7 @@ final class PublicationSession: EPUBNavigatorDelegate {
     let publication: Publication
     let sentences: [IndexedSentence]
     private let byID: [String: IndexedSentence]
-    private var navigationRequest = UUID()
+    private(set) var navigationRequest = UUID()
     private(set) var lastResolutionCode = "none"
     private(set) var lastNavigatorError: NavigatorError?
     var onUserAnchor: ((String) -> Void)?
@@ -30,8 +30,25 @@ final class PublicationSession: EPUBNavigatorDelegate {
     var onUserMoveCancelled: (() -> Void)?
     var onUserMoveUnresolved: (() -> Void)?
     private var dragToken: InputObservableToken?
-    private var dragStart: Viewport?
-    private var dragStartTask: Task<Viewport?, Never>?
+    private struct UserDrag {
+        let request: UUID
+        let layout: CGSize
+        let initialViewport: NavigatorViewport?
+    }
+    private var userDrag: UserDrag?
+    private var pendingUserRequest: UUID?
+    private var acceptingUserInput = true
+    private(set) var confirmedViewport: Viewport?
+    var hasPendingUserMove: Bool { pendingUserRequest == navigationRequest }
+
+    func beginClosing() {
+        acceptingUserInput = false
+        if !hasPendingUserMove { cancelNavigation() }
+    }
+
+    private func finishUserRequest(_ request: UUID) {
+        if pendingUserRequest == request { pendingUserRequest = nil }
+    }
 
     init(publication: Publication, sentences: [IndexedSentence]) {
         self.publication = publication
@@ -39,30 +56,26 @@ final class PublicationSession: EPUBNavigatorDelegate {
         byID = Dictionary(uniqueKeysWithValues: sentences.map { ($0.id, $0) })
     }
 
-    func makeNavigator() throws -> EPUBNavigatorViewController {
+    func makeNavigator(initialLocation: Locator? = nil) throws -> EPUBNavigatorViewController {
         let navigator = try EPUBNavigatorViewController(
             publication: publication,
-            initialLocation: nil,
+            initialLocation: initialLocation,
             config: .init(preferences: EPUBPreferences(columnCount: .one, fontSize: 1.0, scroll: false))
         )
         navigator.delegate = self
         dragToken = navigator.addObserver(.drag(onStart: { [weak self, weak navigator] _ in
-            guard let self, let navigator else { return false }
-            self.cancelNavigation(); self.onUserBrowse?()
-            self.dragStartTask = Task { await self.viewport(in: navigator) }
+            guard let self, let navigator, self.acceptingUserInput else { return false }
+            self.cancelNavigation(); self.pendingUserRequest = self.navigationRequest; self.onUserBrowse?()
+            self.userDrag = UserDrag(request: self.navigationRequest, layout: navigator.view.bounds.size,
+                                     initialViewport: navigator.viewport)
             return false
         }, onEnd: { [weak self, weak navigator] _ in
             guard let self, let navigator else { return false }
-            let start = self.dragStartTask, request = self.navigationRequest
-            Task {
-                let before = await start?.value
-                guard self.navigationRequest == request else { return }
-                self.dragStart = before
-                await self.settleUserMove(in: navigator)
-            }
+            self.finishDrag(in: navigator, cancelled: false)
             return false
-        }, onCancel: { [weak self] _ in
-            self?.onUserMoveCancelled?()
+        }, onCancel: { [weak self, weak navigator] _ in
+            guard let self, let navigator else { return false }
+            self.finishDrag(in: navigator, cancelled: true)
             return false
         }))
         return navigator
@@ -73,38 +86,87 @@ final class PublicationSession: EPUBNavigatorDelegate {
         cancelNavigation()
     }
 
-    private func settleUserMove(in navigator: EPUBNavigatorViewController) async {
+    // WebKit cancels the DOM pointer when UIKit takes over a native page pan.
+    // A cancelled touch alone is insufficient evidence that a page turned.
+    private func isUserScrolling(_ view: UIView) -> Bool {
+        if let scroll = view as? UIScrollView, scroll.isDragging || scroll.isDecelerating { return true }
+        return view.subviews.contains(where: isUserScrolling)
+    }
+
+    private func finishDrag(in navigator: EPUBNavigatorViewController, cancelled: Bool) {
+        guard let drag = userDrag else { return }
+        userDrag = nil
+        guard navigationRequest == drag.request else { return }
+        if cancelled && !isUserScrolling(navigator.view) { finishUserRequest(drag.request); onUserMoveCancelled?(); return }
+        guard let before = drag.initialViewport else { finishUserRequest(drag.request); onUserMoveUnresolved?(); return }
+        Task {
+            defer { finishUserRequest(drag.request) }
+            // A user can hold the page midway. Wait for the native drag and
+            // deceleration to finish before reading Readium's settled viewport.
+            while isUserScrolling(navigator.view) {
+                guard navigationRequest == drag.request else { return }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            var previous: NavigatorViewport?
+            var observedMovement = false
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard navigationRequest == drag.request else { return }
+                guard navigator.view.bounds.size == drag.layout else { onUserMoveCancelled?(); return }
+                let current = navigator.viewport
+                if let current, current != before { observedMovement = true }
+                if let current, current != before, current == previous,
+                   let viewport = await viewport(in: navigator) {
+                    guard navigationRequest == drag.request, navigator.view.bounds.size == drag.layout,
+                          navigator.viewport == current, !isUserScrolling(navigator.view) else { return }
+                    confirmedViewport = viewport
+                    onUserSettled?()
+                    return
+                }
+                previous = current
+            }
+            if observedMovement { onUserMoveUnresolved?() } else { onUserMoveCancelled?() }
+        }
+    }
+
+    private func settleUserMove(from before: Viewport?, in navigator: EPUBNavigatorViewController) async {
         let request = navigationRequest
-        guard let before = dragStart else { onUserMoveUnresolved?(); return }
+        guard let before else { onUserMoveUnresolved?(); return }
         var observedMovement = false
         for _ in 0..<20 {
             try? await Task.sleep(for: .milliseconds(100))
             guard navigationRequest == request else { return }
             guard let first = await viewport(in: navigator), first != before else { continue }
+            guard first.hasSameLayout(as: before) else { onUserMoveCancelled?(); return }
             observedMovement = true
             try? await Task.sleep(for: .milliseconds(150))
             guard navigationRequest == request else { return }
-            if await viewport(in: navigator) == first { onUserSettled?(); return }
+            let second = await viewport(in: navigator)
+            guard navigationRequest == request else { return }
+            if second == first { confirmedViewport = first; onUserSettled?(); return }
         }
         if observedMovement { onUserMoveUnresolved?() } else { onUserMoveCancelled?() }
     }
 
     func navigator(_ navigator: VisualNavigator, shouldNavigateToLink link: Link) -> Bool {
+        guard acceptingUserInput else { return false }
         cancelNavigation(); onUserBrowse?()
         if let navigator = navigator as? EPUBNavigatorViewController {
             let request = navigationRequest
+            pendingUserRequest = request
             Task {
-                self.dragStart = await self.viewport(in: navigator)
+                defer { self.finishUserRequest(request) }
+                let before = await self.viewport(in: navigator)
                 guard self.navigationRequest == request else { return }
                 guard await navigator.go(to: link, options: .none) else { self.onUserMoveCancelled?(); return }
                 guard self.navigationRequest == request else { return }
-                await self.settleUserMove(in: navigator)
+                await self.settleUserMove(from: before, in: navigator)
             }
         }
         return false
     }
 
-    func cancelNavigation() { navigationRequest = UUID() }
+    func cancelNavigation() { navigationRequest = UUID(); pendingUserRequest = nil; userDrag = nil }
 
     @discardableResult
     static func clearHighlights(in webViews: [WKWebView], whileCurrent: () -> Bool) async -> Bool {
@@ -159,8 +221,9 @@ final class PublicationSession: EPUBNavigatorDelegate {
         throw PublicationSessionError.unresolvedSource("timeout")
     }
 
-    func firstFullyVisibleSentence(in navigator: EPUBNavigatorViewController) async -> String? {
-        guard case let .success(value) = await navigator.evaluateJavaScript("decodeURIComponent(location.pathname)"), let path = value as? String else { return nil }
+    func firstFullyVisibleSentence(in navigator: EPUBNavigatorViewController, at expected: Viewport? = nil) async -> String? {
+        guard let viewport = await viewport(in: navigator), expected == nil || viewport == expected else { return nil }
+        let path = viewport.path
         let candidates = sentences.filter { path.hasSuffix("/" + ($0.href.removingPercentEncoding ?? $0.href).trimmingCharacters(in: CharacterSet(charactersIn: "/"))) }
         // Batch exact-range queries to avoid a WebKit round trip for every
         // sentence in a long chapter. The scripts do not scroll or highlight.
@@ -168,9 +231,13 @@ final class PublicationSession: EPUBNavigatorDelegate {
             guard !Task.isCancelled else { return nil }
             let batch = Array(candidates[start..<min(start + 16, candidates.count)])
             guard let scripts = try? batch.map({ try PreciseSentenceScript.make(sentence: $0, scroll: false, follow: false, query: true) }) else { return nil }
-            let expression = "[" + scripts.joined(separator: ",") + "].findIndex(v => v.ok)"
-            if case let .success(value) = await navigator.evaluateJavaScript(expression),
-               let index = value as? Int, index >= 0, index < batch.count { return batch[index].id }
+            // Return the geometry and sentence from one JavaScript evaluation.
+            // A pan or reflow cannot substitute a sentence from another page.
+            let expression = "[\(Viewport.script), [" + scripts.joined(separator: ",") + "].findIndex(v => v.ok)]"
+            guard case let .success(value) = await navigator.evaluateJavaScript(expression),
+                  let result = value as? [Any], result.count == 2, Viewport(result[0]) == viewport,
+                  let index = result[1] as? Int else { return nil }
+            if batch.indices.contains(index) { return batch[index].id }
         }
         return nil
     }
@@ -213,18 +280,22 @@ final class PublicationSession: EPUBNavigatorDelegate {
     /// turn is distinct from source restoration and raw viewport observations.
     @discardableResult
     func turnPage(forward: Bool, in navigator: EPUBNavigatorViewController) async -> Bool {
-        guard navigator.publication === publication, !Task.isCancelled else { return false }
-        navigationRequest = UUID()
+        guard acceptingUserInput, navigator.publication === publication, !Task.isCancelled else { return false }
+        cancelNavigation()
         let request = navigationRequest
+        pendingUserRequest = request
+        defer { finishUserRequest(request) }
         guard let before = await viewport(in: navigator), navigationRequest == request, !Task.isCancelled else { return false }
         let moved = forward ? await navigator.goForward(options: .none) : await navigator.goBackward(options: .none)
         guard moved else { return false }
         // Confirm viewport movement before publishing a user reading event.
         for _ in 0..<40 {
             guard navigationRequest == request, !Task.isCancelled else { return false }
-            if let after = await viewport(in: navigator), after != before,
+            if let after = await viewport(in: navigator), after != before, after.hasSameLayout(as: before),
                let locator = await navigator.firstVisibleElementLocator(),
+               await viewport(in: navigator) == after,
                navigationRequest == request, !Task.isCancelled {
+                confirmedViewport = after
                 onUserPageTurn?(locator)
                 return true
             }
@@ -234,18 +305,25 @@ final class PublicationSession: EPUBNavigatorDelegate {
         return false
     }
 
-    private struct Viewport: Equatable {
+    struct Viewport: Equatable {
+        fileprivate static let script = "[decodeURIComponent(location.pathname), scrollX, scrollY, innerWidth, innerHeight]"
         let path: String
-        let x: Double
-        let y: Double
+        private let x: Double, y: Double, width: Double, height: Double
+
+        func hasSameLayout(as other: Viewport) -> Bool { width == other.width && height == other.height }
+
+        fileprivate init?(_ value: Any) {
+            guard let parts = value as? [Any], parts.count == 5, let path = parts[0] as? String,
+                  let x = parts[1] as? Double, let y = parts[2] as? Double,
+                  let width = parts[3] as? Double, let height = parts[4] as? Double else { return nil }
+            self.path = path
+            self.x = x; self.y = y; self.width = width; self.height = height
+        }
     }
 
-    private func viewport(in navigator: EPUBNavigatorViewController) async -> Viewport? {
-        guard case let .success(value) = await navigator.evaluateJavaScript("[location.pathname, scrollX, scrollY]"),
-              let parts = value as? [Any], parts.count == 3,
-              let path = parts[0] as? String, let x = parts[1] as? Double,
-              let y = parts[2] as? Double else { return nil }
-        return Viewport(path: path, x: x, y: y)
+    func viewport(in navigator: EPUBNavigatorViewController) async -> Viewport? {
+        guard case let .success(value) = await navigator.evaluateJavaScript(Viewport.script) else { return nil }
+        return Viewport(value)
     }
 
     func navigator(_ navigator: Navigator, locationDidChange locator: Locator) {
