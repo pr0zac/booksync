@@ -1615,14 +1615,17 @@ the parked Python controller investigation is required by this sequence.
   - Acceptance: deletion mid-transcription, seek, and map write cannot recreate a
     pair on relaunch; other pairs and source Files documents remain unchanged.
 
-- [ ] **T16 — Validate background preparation and foreground fallback**
+- [x] **T16 — Validate background preparation and foreground fallback**
   - Depends on: T07, T14. Covers: R02; A02, A11.
-  - Planned files: `docs/reports/background-preparation.md`; if justified,
-    `BookSync/Preparation/BackgroundPreparationController.swift`.
-  - [ ] Test foreground-to-background/lock behavior on the target phone. Evaluate
+  - Evidence: [T16 background preparation](docs/reports/background-preparation.md).
+    The iPhone 15 Pro saved a foreground checkpoint across lock and reused it
+    on resume. A separate probe completed the short Alice excerpt while locked,
+    received early expiration on another run, and recovered after the owner
+    stopped it from the Lock Screen. The normal signed build was restored.
+  - [x] Test foreground-to-background/lock behavior on the target phone. Evaluate
     supported continued-processing APIs with real transcription, progress reporting,
     expiration, and system cancellation. Do not assume GPU/engine availability.
-  - [ ] Integrate only if reliable; otherwise record a foreground-only decision and
+  - [x] Integrate only if reliable; otherwise record a foreground-only decision and
     retain the clear interrupted/resume flow. Never simulate background execution
     with silent audio or hide system-expiration failures.
   - Acceptance: documented tested capability/limits; either working supported

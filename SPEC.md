@@ -137,12 +137,14 @@ Requirement IDs are referenced by the backlog and acceptance checks.
 - Support pause/resume, cancel, and retry. Persist checkpoints per completed
   audio window and subsequent pipeline stage. Relaunch exposes resumable jobs;
   resume must not duplicate transcript spans or shift their timestamps.
-- Foreground execution is the reliable baseline. Offer an explicit keep-awake
-  option while preparing and recommend charging for long jobs. Restore the idle
-  timer after pause, completion, or failure.
-- Explore system-supported continued processing only after foreground correctness.
-  If background time expires, checkpoint and show paused/interrupted state on
-  return. Never promise overnight completion while locked or after force-quit.
+- V1 prepares in the foreground. Leaving BookSync or locking the phone pauses
+  preparation. On return, select Resume to continue from the last checkpoint.
+  Offer an explicit keep-awake option and recommend charging for long jobs.
+  Restore the idle timer after pause, completion, or failure.
+- The iPhone probe demonstrated continued processing while locked and also
+  received expiration before its first new checkpoint. V1 retains foreground
+  preparation so the user can rely on the saved checkpoint and resume flow.
+  [T16 background preparation](docs/reports/background-preparation.md)
 - Respond to serious/critical thermal pressure, resource failures, and low storage
   with a safe pause or actionable failure. Do not run parallel preparation jobs
   or silently restart a full audiobook after a recoverable interruption.
