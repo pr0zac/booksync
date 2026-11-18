@@ -88,6 +88,7 @@ struct PairDetailsView: View {
                         Text("Deleting removes the app's copies and preparation data. Your original files remain where you selected them. Existing device backups are not changed.").font(.footnote).foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Book Details")
+                .disabled(deleting)
                 .task(id: id) {
                     while !Task.isCancelled {
                         await library.refresh()
@@ -117,12 +118,20 @@ struct PairDetailsView: View {
     }
     private func delete(_ preparation: PreparationModel) async {
         deleting = true; defer { deleting = false }
+        let cleanupPending: Bool
         do {
             try await preparation.delete(id)
-            PublicationCoverLoader.shared.remove(id)
-            library.forget(id)
-            await library.refresh()
-            dismiss()
-        } catch { self.error = "This book could not be deleted. Please try again." }
+            cleanupPending = false
+        } catch LibraryError.deletionCleanupPending {
+            cleanupPending = true
+        } catch {
+            self.error = "This book could not be deleted. Please try again."
+            return
+        }
+        PublicationCoverLoader.shared.remove(id)
+        library.forget(id)
+        await library.refresh()
+        dismiss()
+        if cleanupPending { library.error = LibraryModel.pendingCleanupMessage }
     }
 }

@@ -251,6 +251,53 @@ private final class PlayerFixtureToken {}
         #expect(try await ForegroundAudioSession.apply(active: false, forceLegacy: true))
     }
 
+    @Test(arguments: ["playing", "seeking", "closing", "reopened"])
+    func deletionStopsPlayerAndRejectsLateSeek(state: String) async throws {
+        try await withPlayer({ repository, record, model, gate in
+            defer {
+                for continuation in gate.waiting { continuation.resume() }
+                gate.waiting.removeAll()
+            }
+            model.togglePlayback()
+            try await waitForPlayback(model)
+            var seek = state == "playing" ? nil : model.seekAudio(to: 43)
+            if state != "playing" {
+                try #require(seek != nil)
+                try await gate.waitForCount(1)
+            }
+            if state == "closing" || state == "reopened" { model.beginClose() }
+            if state == "reopened" {
+                let (entered, signal) = AsyncStream<Void>.makeStream()
+                let reopening = Task {
+                    signal.yield(())
+                    signal.finish()
+                    await model.open()
+                }
+                for await _ in entered { break }
+                // The same model has begun reopening and is waiting for its
+                // previous close to seal the held seek and drain accepted writes.
+                gate.waiting.removeLast().resume()
+                _ = await seek?.value
+                seek = nil
+                await reopening.value
+                try #require(model.audioReady)
+                model.togglePlayback()
+                try await waitForPlayback(model)
+            }
+
+            try await PreparationModel(repository: repository).delete(record.id)
+
+            #expect(!model.playing && !model.seeking && !model.audioReady)
+            #expect(model.player.position == nil)
+            #expect(model.seekAudio(to: 35) == nil)
+            if let seek {
+                gate.waiting.removeLast().resume()
+                #expect(await seek.value == false)
+            }
+            #expect(try await repository.list().books.isEmpty)
+        }, hold: true)
+    }
+
     @Test func terminalFailureSurvivesPendingSeekDelivery() async throws {
         try await withPlayer({ repository, record, model, gate in
             let index = try BookAnchorIndex(sentences: [AlignmentSentence(id: "s", chapter: "c", words: ["tone"])])

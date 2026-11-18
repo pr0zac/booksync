@@ -1600,13 +1600,17 @@ the parked Python controller investigation is required by this sequence.
     time/highlight; headphone removal pauses and interruptions do not cause an
     unexpected restart. Report any unavailable route tests.
 
-- [ ] **T15 — Implement safe pair deletion and storage management**
+- [x] **T15 — Implement safe pair deletion and storage management**
   - Depends on: T07, T08, T11. Covers: R08; A10, A11.
-  - Planned files: `BookSync/Library/PairDeletionService.swift`,
-    `BookSyncTests/Storage/PairDeletionTests.swift`.
-  - [ ] Stop work/playback before deletion, invalidate in-flight commits, remove
+  - Implementation: the existing Book Details, Reader/Player, preparation coordinator,
+    and library repository paths, with regression tests in their existing suites.
+  - Evidence: [T15 pair deletion and storage](docs/reports/pair-deletion.md).
+    SwiftPM passed 261 test functions. The final focused iOS 27.2 simulator run
+    passed all 66 invocations, including the held seeks and same-pair reopen.
+    The checks used disposable pairs and generated media.
+  - [x] Stop work/playback before deletion, invalidate in-flight commits, remove
     all per-pair originals/derived data inside the app, and reconcile after interruption.
-  - [ ] Expose per-pair sizes and remove disposable scratch data. Apply/document
+  - [x] Expose per-pair sizes and remove disposable scratch data. Apply/document
     actual file-protection and backup policies without promising backup erasure.
   - Acceptance: deletion mid-transcription, seek, and map write cannot recreate a
     pair on relaunch; other pairs and source Files documents remain unchanged.

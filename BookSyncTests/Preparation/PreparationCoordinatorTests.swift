@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import Darwin
+#endif
 import Testing
 import BookSyncAlignment
 import BookSyncCore
@@ -19,13 +22,23 @@ private actor FailingOnceProvider: TimedTranscriptionProvider {
 private actor BlockingProvider: TimedTranscriptionProvider {
     nonisolated let signature = "blocked-v1"
     private let entered: AsyncStream<Void>.Continuation
+    private let cancelled: AsyncStream<Void>.Continuation?
     private var release: CheckedContinuation<Void, Never>?
-    init(entered: AsyncStream<Void>.Continuation) { self.entered = entered }
+    init(entered: AsyncStream<Void>.Continuation, cancelled: AsyncStream<Void>.Continuation? = nil) {
+        self.entered = entered
+        self.cancelled = cancelled
+    }
     func unblock() { release?.resume(); release = nil }
     func transcribe(source: URL, window: TranscriptionWindow, scratchRoot: URL, progress: @escaping @Sendable (TranscriptionStage) async -> Void) async throws -> WindowTranscript {
         if window.index == 1 {
             entered.yield(()); entered.finish()
-            await withCheckedContinuation { release = $0 }
+            let cancelled = self.cancelled
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { release = $0 }
+            } onCancel: {
+                cancelled?.yield(())
+                cancelled?.finish()
+            }
             await progress(.checkpoint)
         }
         return WindowTranscript(window: window, inputRange: window.decoded, segments: [])
@@ -280,26 +293,98 @@ private actor TimedResumeProvider: TimedTranscriptionProvider {
         #expect(result.session.audioTime == 4)
         #expect(result.map == nil)
     }
-    @Test func deletingAnActivePairWaitsForWorkerAndRejectsDirectDeletion() async throws {
+    #if os(macOS)
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    #else
+    @Test(.timeLimit(.minutes(1)), arguments: [false])
+    #endif
+    func deletingAnActivePairWaitsForWorkerAndRejectsDirectDeletion(cleanupBlocked: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let repository = try LibraryRepository(root: root), staging = try await repository.beginImport()
         try Data("book".utf8).write(to: staging.bookURL); try Data("audio".utf8).write(to: staging.audioURL)
         let record = try await repository.commitImport(staging.id, title: "Test", author: nil, format: .mp3, duration: 600, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted"))
         let (stream, continuation) = AsyncStream<Void>.makeStream()
-        let provider = BlockingProvider(entered: continuation)
+        let (cancelled, cancellation) = AsyncStream<Void>.makeStream()
+        let provider = BlockingProvider(entered: continuation, cancelled: cancellation)
         let extract: @Sendable (URL, String) async throws -> MatchingSourceProjection = { _, hash in
             try MatchingSourceProjection(bookSHA256: hash, indexingSeconds: 0, sentences: HTMLSentenceIndexer.index(html: "<p>Amber birds cross quiet fields beneath pale skies.</p>", href: "one.xhtml", fingerprint: hash))
         }
         let worker = PreparationCoordinator(repository: repository, provider: provider, prepareAssets: {}, extract: extract)
+        let processing = try await repository.processingDirectory(record.id)
+        let live = processing.deletingLastPathComponent()
+        let staged = root.appendingPathComponent("Deleted/\(record.id.uuidString)", isDirectory: true)
+        #if os(macOS)
+        let protectedFile = processing.appendingPathComponent("protected")
+        let stagedFile = staged.appendingPathComponent("Processing/protected")
+        defer {
+            _ = chflags(protectedFile.path, 0)
+            _ = chflags(stagedFile.path, 0)
+        }
+        if cleanupBlocked {
+            try Data("held file".utf8).write(to: protectedFile)
+            try #require(chflags(protectedFile.path, UInt32(UF_IMMUTABLE)) == 0)
+        }
+        #endif
         try await worker.start(record.id)
         for await _ in stream { break }
         await #expect(throws: LibraryError.staleRevision) { try await repository.delete(record.id) }
         let deletion = Task { try await worker.delete(record.id) }
-        await provider.unblock(); try await deletion.value
+        for await _ in cancelled { break }
+        #expect(try await repository.load(record.id).job.stage == "transcribing")
+        #expect(FileManager.default.fileExists(atPath: live.path))
+        await provider.unblock()
+        if cleanupBlocked {
+            await #expect(throws: LibraryError.deletionCleanupPending) { try await deletion.value }
+        } else {
+            try await deletion.value
+        }
         #expect(try await repository.list().books.isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("Books/\(record.id.uuidString)").path))
+        #expect(!FileManager.default.fileExists(atPath: live.path))
+        #expect(FileManager.default.fileExists(atPath: staged.path) == cleanupBlocked)
+
+        // Even when cleanup remains pending, this worker and repository can prepare a different pair.
+        let next = try await repository.beginImport()
+        try Data("book".utf8).write(to: next.bookURL); try Data("audio".utf8).write(to: next.audioURL)
+        let sibling = try await repository.commitImport(next.id, title: "Next", author: nil, format: .mp3, duration: 20, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted"))
+        try await worker.start(sibling.id)
+        await worker.wait()
+        #expect(try await repository.load(sibling.id).job.status == "needsAttention")
     }
+    @Test func deletingIdlePairDoesNotInterruptAnotherPairsTranscription() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try LibraryRepository(root: root)
+        func importedPair(_ title: String) async throws -> LibraryRecord {
+            let staging = try await repository.beginImport()
+            try Data("book".utf8).write(to: staging.bookURL)
+            try Data("audio".utf8).write(to: staging.audioURL)
+            return try await repository.commitImport(staging.id, title: title, author: nil, format: .mp3, duration: 600,
+                session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted"))
+        }
+        let active = try await importedPair("Preparing"), idle = try await importedPair("Idle")
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        let provider = BlockingProvider(entered: continuation)
+        let worker = PreparationCoordinator(repository: repository, provider: provider, prepareAssets: {}, extract: { _, hash in
+            try MatchingSourceProjection(bookSHA256: hash, indexingSeconds: 0, sentences: HTMLSentenceIndexer.index(html: "<p>Amber birds cross quiet fields beneath pale skies.</p>", href: "one.xhtml", fingerprint: hash))
+        })
+        try await worker.start(active.id)
+        for await _ in stream { break }
+        let processing = try await repository.processingDirectory(active.id)
+        let scratch = processing.appendingPathComponent("scratch/window-1.wav")
+        let scratchBytes = Data("in use".utf8)
+        try scratchBytes.write(to: scratch)
+
+        await #expect(throws: Never.self) { try await worker.delete(idle.id) }
+        #expect(try await repository.list().books.map(\.id) == [active.id])
+        #expect(try await repository.load(active.id).job.stage == "transcribing")
+        #expect(try await repository.reconcile().isEmpty)
+        #expect(try Data(contentsOf: scratch) == scratchBytes)
+        await provider.unblock()
+        await worker.wait()
+        #expect(try await repository.load(active.id).job.status == "needsAttention")
+    }
+
     @Test(arguments: ["aligning", "validating"]) func stageFailureReopensWithPreservedWindows(stage: String) async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

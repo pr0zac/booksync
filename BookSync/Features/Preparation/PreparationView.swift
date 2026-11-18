@@ -103,7 +103,9 @@ private struct NativeSpeechAdapter: TimedTranscriptionProvider {
     }
     func delete(_ id: UUID) async throws {
         let generation = activeBookID == id ? activeRun : nil
-        try await coordinator.delete(id)
+        try await IndependentUseModel.deletePair(id, in: repository) {
+            try await coordinator.delete(id)
+        }
         if let generation {
             if activeRun == generation { activeRun = nil; activeBookID = nil }
             finishIdle(generation: generation)

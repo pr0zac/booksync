@@ -1,15 +1,23 @@
 import Testing
 import Foundation
+#if os(macOS)
+import Darwin
+#endif
 import BookSyncCore
 import BookSyncAlignment
 @testable import BookSyncStorage
 
 @Suite struct LibraryRepositoryTests {
     func root() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString) }
-    func pair(_ repository: LibraryRepository) async throws -> LibraryRecord {
+    func pair(_ repository: LibraryRepository, copying originals: (book: URL, audio: URL)? = nil) async throws -> LibraryRecord {
         let stage = try await repository.beginImport()
-        try Data("book".utf8).write(to: stage.bookURL)
-        try Data("audio".utf8).write(to: stage.audioURL)
+        if let originals {
+            try FileManager.default.copyItem(at: originals.book, to: stage.bookURL)
+            try FileManager.default.copyItem(at: originals.audio, to: stage.audioURL)
+        } else {
+            try Data("book".utf8).write(to: stage.bookURL)
+            try Data("audio".utf8).write(to: stage.audioURL)
+        }
         return try await repository.commitImport(stage.id, title: "Title", author: "Author", format: .m4b, duration: 20,
             session: SessionSnapshot(mode: "reading", readerLocator: Data("locator".utf8), sourceAnchor: "a", audioTime: 4, canonicalSentence: "s", lastTrustedSentence: "s", resumeTime: 3, eventRevision: 7),
             job: JobSnapshot(status: "paused", stage: "aligning", pipelineVersion: "v1", provider: "provider", checkpointIdentity: "checkpoint", completedWindows: 2, totalWindows: 4, elapsed: 10, errorCode: "paused"))
@@ -180,6 +188,141 @@ import BookSyncAlignment
         #expect(FileManager.default.fileExists(atPath: unknownWrite.path))
         #expect(FileManager.default.fileExists(atPath: unknown.appendingPathComponent("book.epub").path))
     }
+    @Test func reconcileRemovesIdleDecodedScratchButKeepsCheckpointsAndPublishedMap() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let saved = try await pair(repo)
+        let (provenance, index, mapData) = try map(saved)
+        let published = try await repo.publishMap(mapData, id: saved.id, expectedRevision: saved.revision, expected: provenance, index: index)
+        let processing = try await repo.processingDirectory(saved.id)
+        let scratch = processing.appendingPathComponent("scratch", isDirectory: true)
+        let transcripts = processing.appendingPathComponent("transcripts", isDirectory: true)
+        let checkpoint = transcripts.appendingPathComponent("window-0.json")
+        let bytes = Data("completed window".utf8)
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: transcripts, withIntermediateDirectories: false)
+        try Data("decoded audio".utf8).write(to: scratch.appendingPathComponent("window-1.wav"))
+        try bytes.write(to: checkpoint)
+        let usageBefore = try await repo.storageUsage(saved.id)
+
+        #expect(try await repo.reconcile().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: scratch.path))
+        #expect(try await repo.storageUsage(saved.id) == usageBefore - Int64(Data("decoded audio".utf8).count))
+        #expect(try Data(contentsOf: checkpoint) == bytes)
+        #expect(try await repo.load(saved.id) == published)
+        #expect(try await repo.loadMap(id: saved.id, expected: provenance, index: index).provenance == provenance)
+    }
+
+    @Test func reconcileReportsSymlinkedScratchWithoutAffectingOtherPairs() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let affected = try await pair(repo)
+        let sibling = try await pair(repo)
+        let siblingSources = try await repo.sourceURLs(sibling.id)
+        let siblingDirectory = siblingSources.book.deletingLastPathComponent()
+        let scratch = try await repo.processingDirectory(affected.id).appendingPathComponent("scratch", isDirectory: true)
+        let siblingScratch = try await repo.processingDirectory(sibling.id).appendingPathComponent("scratch", isDirectory: true)
+        try FileManager.default.createDirectory(at: siblingScratch, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: scratch, withDestinationURL: siblingDirectory)
+
+        let issues = try await repo.reconcile()
+        #expect(issues == [LibraryIssue(id: affected.id, code: .scratchCleanupPending)])
+        #expect(try await repo.list().books == [affected, sibling])
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: scratch.path) == siblingDirectory.path)
+        #expect(!FileManager.default.fileExists(atPath: siblingScratch.path))
+        #expect(try Data(contentsOf: siblingSources.book) == Data("book".utf8))
+        #expect(try Data(contentsOf: siblingSources.audio) == Data("audio".utf8))
+    }
+
+    @Test func reconcileFinishesInterruptedDeletionWithoutRecreatingPair() async throws {
+        let workspace = root(); defer { try? FileManager.default.removeItem(at: workspace) }
+        let dir = workspace.appendingPathComponent("Library", isDirectory: true)
+        let files = workspace.appendingPathComponent("Files", isDirectory: true)
+        try FileManager.default.createDirectory(at: files, withIntermediateDirectories: true)
+        let originals = (book: files.appendingPathComponent("original.epub"), audio: files.appendingPathComponent("original.m4b"))
+        let bookBytes = Data("original EPUB".utf8), audioBytes = Data("original audiobook".utf8)
+        try bookBytes.write(to: originals.book)
+        try audioBytes.write(to: originals.audio)
+        let deleted: LibraryRecord, sibling: LibraryRecord
+        let staged: URL
+        let terminalJob = JobSnapshot(status: "readyWithGaps", stage: "validating")
+        do {
+            let repo = try LibraryRepository(root: dir)
+            let victim = try await pair(repo, copying: originals)
+            let (provenance, index, data) = try map(victim)
+            deleted = try await repo.publishMap(data, id: victim.id, expectedRevision: victim.revision, expected: provenance, index: index)
+            await repo.injectMapPointerFailure()
+            await #expect(throws: LibraryError.missingFile) {
+                try await repo.publishMap(data, id: victim.id, expected: provenance, index: index, terminalJob: terminalJob, expectedJob: deleted.job)
+            }
+            #expect(try await repo.load(victim.id) == deleted)
+            sibling = try await pair(repo)
+            let cleanup = dir.appendingPathComponent("Deleted", isDirectory: true)
+            try FileManager.default.createDirectory(at: cleanup, withIntermediateDirectories: true)
+            staged = cleanup.appendingPathComponent(deleted.id.uuidString, isDirectory: true)
+            let live = dir.appendingPathComponent("Books/\(deleted.id.uuidString)", isDirectory: true)
+            // Simulate interruption after the rename and during recursive removal.
+            try FileManager.default.moveItem(at: live, to: staged)
+            let artifacts = staged.appendingPathComponent("Artifacts", isDirectory: true)
+            let mapFiles = try FileManager.default.contentsOfDirectory(atPath: artifacts.path).filter { $0.hasSuffix(".map") }
+            #expect(mapFiles.count == 2)
+            let publishedMap = try #require(deleted.map)
+            #expect(mapFiles.contains(publishedMap.generation.uuidString + ".map"))
+            try FileManager.default.removeItem(at: staged.appendingPathComponent("record.json"))
+        }
+
+        let repo = try LibraryRepository(root: dir)
+        let siblingURLs = try await repo.sourceURLs(sibling.id)
+        let siblingRecord = siblingURLs.book.deletingLastPathComponent().appendingPathComponent("record.json")
+        let siblingRecordBytes = try Data(contentsOf: siblingRecord)
+        #expect(try await repo.list().books.map(\.id) == [sibling.id])
+        let (provenance, index, data) = try map(deleted)
+        await #expect(throws: (any Error).self) {
+            try await repo.publishMap(data, id: deleted.id, expected: provenance, index: index, terminalJob: terminalJob, expectedJob: deleted.job)
+        }
+        var session = deleted.session; session.eventRevision += 1
+        await #expect(throws: (any Error).self) {
+            try await repo.updateSession(deleted.id, session: session, expectedEventRevision: deleted.session.eventRevision)
+        }
+        #expect(try await repo.reconcile().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+        #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("Books/\(deleted.id.uuidString)").path))
+        #expect(try await repo.list().books == [sibling])
+        #expect(try Data(contentsOf: siblingRecord) == siblingRecordBytes)
+        #expect(try Data(contentsOf: siblingURLs.book) == Data("book".utf8))
+        #expect(try Data(contentsOf: siblingURLs.audio) == Data("audio".utf8))
+        #expect(try Data(contentsOf: originals.book) == bookBytes)
+        #expect(try Data(contentsOf: originals.audio) == audioBytes)
+    }
+
+    #if os(macOS)
+    @Test func deleteRemovesLibraryEntryBeforeUnlinkingFiles() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let saved = try await pair(repo)
+        let processing = try await repo.processingDirectory(saved.id)
+        let protectedFile = processing.appendingPathComponent("protected")
+        let staged = dir.appendingPathComponent("Deleted/\(saved.id.uuidString)", isDirectory: true)
+        let stagedFile = staged.appendingPathComponent("Processing/protected")
+        let bytes = Data("fixture".utf8)
+        try bytes.write(to: protectedFile)
+        try #require(chflags(protectedFile.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer {
+            _ = chflags(protectedFile.path, 0)
+            _ = chflags(stagedFile.path, 0)
+        }
+
+        await #expect(throws: LibraryError.deletionCleanupPending) { try await repo.delete(saved.id) }
+        #expect(!FileManager.default.fileExists(atPath: processing.deletingLastPathComponent().path))
+        #expect(try await repo.list().books.isEmpty)
+        #expect(try Data(contentsOf: stagedFile) == bytes)
+        #expect(try await repo.reconcile() == [LibraryIssue(id: saved.id, code: .deletionCleanupPending)])
+        try #require(chflags(stagedFile.path, 0) == 0)
+        #expect(try await repo.reconcile().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+    }
+    #endif
+
     @Test func symlinkedStagingSourceIsRejected() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let repo = try LibraryRepository(root: dir); let stage = try await repo.beginImport()
@@ -263,10 +406,23 @@ import BookSyncAlignment
     @Test func backupAndProtectionPoliciesApplyBeforePublication() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let repo = try LibraryRepository(root: dir); let stage = try await repo.beginImport()
+        let cleanup = dir.appendingPathComponent("Deleted", isDirectory: true)
+        let cleanupValues = try cleanup.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(cleanupValues.isExcludedFromBackup == true)
+        let cleanupAttributes = try FileManager.default.attributesOfItem(atPath: cleanup.path)
+        #if targetEnvironment(simulator)
+        if let protection = cleanupAttributes[.protectionKey] as? FileProtectionType {
+            #expect(protection == .completeUntilFirstUserAuthentication)
+        }
+        #else
+        #expect(cleanupAttributes[.protectionKey] as? FileProtectionType == .completeUntilFirstUserAuthentication)
+        #endif
         let stagingValues = try stage.bookURL.deletingLastPathComponent().resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(stagingValues.isExcludedFromBackup == true)
         try Data("book".utf8).write(to: stage.bookURL); try Data("audio".utf8).write(to: stage.audioURL)
         let saved = try await repo.commitImport(stage.id, title: "x", author: nil, format: .mp3, duration: 3, session: SessionSnapshot(mode: "reading"), job: JobSnapshot(status: "notPrepared", stage: "notStarted", pipelineVersion: "1", provider: "p"))
+        let processing = try await repo.processingDirectory(saved.id)
+        #expect(try processing.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         let urls = try await repo.sourceURLs(saved.id)
         let values = try urls.book.resourceValues(forKeys: [.isExcludedFromBackupKey])
         #expect(values.isExcludedFromBackup == false)

@@ -5,6 +5,7 @@ import BookSyncAlignment
 
 /// One instance must own a given root within a process.
 public actor LibraryRepository {
+    private static let deletedDirectory = "Deleted"
     private let root: URL
     private let fm = FileManager.default
     private let maxRecord = 1_048_576
@@ -20,7 +21,7 @@ public actor LibraryRepository {
         try FileManager.default.createDirectory(at: self.root, withIntermediateDirectories: true)
         try Self.checkPath(self.root)
         try Self.policy(self.root, excluded: false)
-        for name in ["Books", "Staging", "Scratch"] {
+        for name in ["Books", "Staging", "Scratch", Self.deletedDirectory] {
             let url = self.root.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             try Self.checkPath(url)
@@ -257,16 +258,35 @@ public actor LibraryRepository {
         guard Int64(data.count) == map.file.byteCount, try matchesSource(url, expected: map.file) else { throw LibraryError.incompatibleArtifact }
         return try AlignmentMap.decode(data, expected: expected, index: index)
     }
-    /// Remove only disposable staging and unreferenced generations of valid records.
+    /// Finish pending deletions and reclaim disposable data without interrupting active work.
     public func reconcile() throws -> [LibraryIssue] {
+        var issues: [LibraryIssue] = []
+        let deleted = try path(Self.deletedDirectory)
+        for entry in try fm.contentsOfDirectory(at: deleted, includingPropertiesForKeys: nil) {
+            guard let id = UUID(uuidString: entry.lastPathComponent), id.uuidString == entry.lastPathComponent else { continue }
+            do {
+                try Self.checkPath(entry)
+                try fm.removeItem(at: entry)
+            } catch {
+                issues.append(LibraryIssue(id: id, code: .deletionCleanupPending))
+            }
+        }
         let staging = try path("Staging")
         for entry in try fm.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil) {
             guard let id = UUID(uuidString: entry.lastPathComponent), !activeImports.contains(id) else { continue }
             try Self.checkPath(entry); try fm.removeItem(at: entry)
         }
         let listing = try list()
-        var issues = listing.issues
+        issues += listing.issues
         for r in listing.books {
+            if preparationOwner?.id != r.id {
+                do {
+                    let scratch = try path("Books", r.id.uuidString, "Processing", "scratch")
+                    if fm.fileExists(atPath: scratch.path) { try fm.removeItem(at: scratch) }
+                } catch {
+                    issues.append(LibraryIssue(id: r.id, code: .scratchCleanupPending))
+                }
+            }
             let bookDirectory = try path("Books", r.id.uuidString)
             for entry in try fm.contentsOfDirectory(at: bookDirectory, includingPropertiesForKeys: nil) {
                 let name = entry.lastPathComponent
@@ -293,6 +313,14 @@ public actor LibraryRepository {
     }
     public func delete(_ id: UUID, preparationOwner token: UUID? = nil) throws {
         if let owner = preparationOwner, owner.id == id, owner.token != token { throw LibraryError.staleRevision }
-        _ = try record(id); try fm.removeItem(at: path("Books", id.uuidString))
+        _ = try record(id)
+        let live = try path("Books", id.uuidString)
+        let deleted = try path(Self.deletedDirectory, id.uuidString)
+        // Removing the Books path commits deletion. Worker writes require its record.
+        guard renamex_np(live.path, deleted.path, UInt32(RENAME_EXCL)) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        do { try fm.removeItem(at: deleted) }
+        catch { throw LibraryError.deletionCleanupPending }
     }
 }

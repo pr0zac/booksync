@@ -3,6 +3,10 @@ import BookSyncAlignment
 
 public enum LibraryError: Error, Equatable, Sendable {
     case invalidRecord, unsupportedSchema, unsafePath, missingFile, missingSource, missingMap, staleRevision, incompatibleArtifact, resourceLimit
+    /// The pair is gone from Books. Its remaining files will be retried during reconciliation.
+    case deletionCleanupPending
+    /// Reconciliation could not remove a pair's disposable scratch.
+    case scratchCleanupPending
 }
 public enum AudioFormat: String, Codable, Sendable { case mp3, m4b }
 public struct SourceFile: Codable, Equatable, Sendable {

@@ -3,6 +3,8 @@ import SwiftUI
 
 @MainActor
 @Observable final class LibraryModel {
+    static let pendingCleanupMessage = "Some local files still need cleanup. BookSync will try again the next time it opens."
+
     var repository: LibraryRepository?
     var books: [LibraryRecord] = []
     var preparation: PreparationModel?
@@ -19,12 +21,16 @@ import SwiftUI
         error = nil
         do {
             let repo = try LibraryRepository(root: root)
-            startupIssues = try await repo.reconcile()
+            let issues = try await repo.reconcile()
+            let cleanupCodes: [LibraryError] = [.deletionCleanupPending, .scratchCleanupPending]
+            startupIssues = issues.filter { !cleanupCodes.contains($0.code) }
+            let cleanupPending = startupIssues.count != issues.count
             repository = repo
             let preparation = PreparationModel(repository: repo)
             self.preparation = preparation
             await preparation.recover()
             await refresh()
+            if cleanupPending && error == nil { error = Self.pendingCleanupMessage }
         } catch { self.error = "Your library could not be opened. Please try again." }
         loading = false
     }
@@ -131,9 +137,11 @@ struct LibraryView: View {
                 if phase != .active { Task { await model.preparation?.pause(reason: "background"); await model.refresh() } }
             }
             .alert("Library", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-                Button("Retry") {
-                    model.error = nil
-                    Task { if model.repository == nil { await model.start() } else { await model.refresh() } }
+                if model.error != LibraryModel.pendingCleanupMessage {
+                    Button("Retry") {
+                        model.error = nil
+                        Task { if model.repository == nil { await model.start() } else { await model.refresh() } }
+                    }
                 }
                 Button("OK", role: .cancel) { model.error = nil }
             } message: { Text(model.error ?? "") }

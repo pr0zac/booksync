@@ -111,13 +111,14 @@ private actor LibraryBlockingProvider: TimedTranscriptionProvider {
         #expect(enteredProvider)
         guard enteredProvider else { await model.pause(); return }
         #expect(model.isMonitoring); #expect(UIApplication.shared.isIdleTimerDisabled)
-        await #expect(throws: (any Error).self) { try await model.delete(other.id) }
+        await #expect(throws: Never.self) { try await model.delete(other.id) }
+        #expect(try await repo.list().books.map(\.id) == [book.id])
         #expect(model.isMonitoring); #expect(UIApplication.shared.isIdleTimerDisabled)
         let deletion = Task { try await model.delete(book.id) }
         try await Task.sleep(for: .milliseconds(100))
         await provider.release(); try await deletion.value
         #expect(!model.isMonitoring); #expect(UIApplication.shared.isIdleTimerDisabled == original)
-        #expect(try await repo.list().books.map(\.id) == [other.id])
+        #expect(try await repo.list().books.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("Books/\(book.id.uuidString)").path))
     }
 }

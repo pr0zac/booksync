@@ -17,6 +17,9 @@ final class IndependentUseModel: ObservableObject {
         let task: Task<Bool, Never>
     }
     private static var handoffs: [HandoffKey: Handoff] = [:]
+    private struct OpenSession { weak var model: IndependentUseModel? }
+    private static var openSessions: [ObjectIdentifier: OpenSession] = [:]
+    private static var deletingPairs: Set<HandoffKey> = []
     private var handoffKey: HandoffKey { HandoffKey(repository: ObjectIdentifier(repository), id: id) }
     var closingTask: Task<Bool, Never>?
     private var closeDeadline: ContinuousClock.Instant?
@@ -141,12 +144,20 @@ final class IndependentUseModel: ObservableObject {
         opening = true
         defer { opening = false }
         let token = generation
-        while let handoff = Self.handoffs[handoffKey] {
+        while !Self.deletingPairs.contains(handoffKey), let handoff = Self.handoffs[handoffKey] {
             let saved = await handoff.task.value
             guard generation == token, !Task.isCancelled else { return }
             if Self.handoffs[handoffKey]?.token == handoff.token { Self.handoffs.removeValue(forKey: handoffKey) }
             if !saved { message = "The previous position could not be fully saved. Check your position." }
         }
+        guard !Self.deletingPairs.contains(handoffKey) else {
+            loading = false
+            message = "This book is being deleted. Return to the library."
+            return
+        }
+        // Register after the previous close has removed its session.
+        Self.openSessions = Self.openSessions.filter { $0.value.model != nil }
+        Self.openSessions[ObjectIdentifier(self)] = OpenSession(model: self)
         closingTask = nil; closeDeadline = nil
         do {
             let record = try await repository.load(id)
@@ -985,6 +996,38 @@ final class IndependentUseModel: ObservableObject {
         return true
     }
 
+    static func deletePair(_ id: UUID, in repository: LibraryRepository,
+                           remove: () async throws -> Void) async throws {
+        let key = HandoffKey(repository: ObjectIdentifier(repository), id: id)
+        guard deletingPairs.insert(key).inserted else { throw LibraryError.staleRevision }
+        defer { deletingPairs.remove(key) }
+        for model in openSessions.values.compactMap(\.model) where model.handoffKey == key {
+            model.stopForDeletion()
+        }
+        do {
+            try await remove()
+        } catch LibraryError.deletionCleanupPending {
+            handoffs.removeValue(forKey: key)
+            throw LibraryError.deletionCleanupPending
+        }
+        // The repository rejects any remaining writes to the retired record.
+        handoffs.removeValue(forKey: key)
+    }
+
+    private func stopForDeletion() {
+        beginClose()
+        // Normal close lets confirmed native work finish. Deletion retires it now,
+        // including an already-closing session with a pending seek.
+        generation = UUID()
+        seekToken = UUID(); seekTask?.cancel(); seekTask = nil
+        seeking = false; seekTarget = nil; canSampleAudio = false
+        player.stop(); audioReady = false
+        readerIntent = UUID(); explicitReaderCommand = nil
+        cancelReaderSave()
+        session?.beginClosing(preservingExplicitCommand: false)
+        session?.cancelNavigation()
+    }
+
     // Called synchronously by onDisappear, before another destination can open.
     @discardableResult func beginClose() -> Task<Bool, Never> {
         if let closingTask { return closingTask }
@@ -1025,6 +1068,7 @@ final class IndependentUseModel: ObservableObject {
             session?.onUserMoveUnresolved = nil; session?.awaitUserNavigation = nil
             cancelReaderSave(); pendingRestore = nil
             navigator = nil; session = nil
+            Self.openSessions.removeValue(forKey: ObjectIdentifier(self))
             let saved = audioComplete && captureComplete
             captured = saved
             return saved

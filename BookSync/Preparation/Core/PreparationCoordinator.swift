@@ -101,11 +101,7 @@ public actor PreparationCoordinator {
     public func cancel() async throws { try await stop(cancel: true, reason: "cancelled") }
     public func delete(_ id: UUID) async throws {
         if activeID == id { try await stop(cancel: true, reason: "cancelled", delete: true); return }
-        guard task == nil else { throw PreparationError.busy }
-        let owner = UUID()
-        do { try await repository.claimPreparation(owner, for: id) } catch { throw PreparationError.busy }
-        do { try await repository.delete(id, preparationOwner: owner); await repository.releasePreparation(owner) }
-        catch { await repository.releasePreparation(owner); throw error }
+        try await repository.delete(id)
     }
     public func cancel(_ id: UUID) async throws {
         if activeID == id { try await cancel(); return }
