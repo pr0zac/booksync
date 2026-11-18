@@ -1544,14 +1544,19 @@ the parked Python controller investigation is required by this sequence.
     rapid switching, stale events, replay/backtracking, restart, and typography
     changes; device switches reach the expected sentence without autoplay in Read.
 
-- [ ] **T12 — Add live sentence highlighting and following**
+- [x] **T12 — Add live sentence highlighting and following**
+  - Plan: [narration following](docs/plans/2026-11-18-narration-following.md).
   - Depends on: T11. Covers: R07; A05.
-  - Planned files: `BookSync/Features/Reader/NarrationFollower.swift`,
-    `BookSyncTests/Reader/NarrationFollowerTests.swift`,
-    `BookSyncUITests/SynchronizationTests.swift`.
-  - [ ] Resolve the current sentence from actual player time, decorate its source
+  - Implementation: `BookSync/Features/Reader/NarrationFollower.swift` and the
+    shared Reader, progress, and publication session paths. Regression tests extend
+    `ProgressCoordinatorTests` and `ProgressSwitchingUITests`.
+  - Evidence: [T12 narration-following report](docs/reports/t12-narration-following.md).
+    The signed iPhone 15 Pro and simulator checks passed. The owner confirmed
+    live highlighting and Return to narration during playback of prepared Alice.
+    The independent code reviews verified the native navigation and selection fixes.
+  - [x] Resolve the current sentence from actual player time, decorate its source
     range, and follow across pages/chapters. Clear highlighting in unmapped spans.
-  - [ ] Suspend following when the user browses; add Return to narration and explicit
+  - [x] Suspend following when the user browses; add Return to narration and explicit
     Continue from this sentence behavior. Avoid hidden-reader work on each tick.
   - Acceptance: device playback/seek/rate changes highlight the correct sentence;
     manual browsing leaves audio authoritative and never creates a seek loop.

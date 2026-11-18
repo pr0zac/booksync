@@ -6,6 +6,7 @@ import ReadiumNavigator
 import ReadiumShared
 import Testing
 import UIKit
+import WebKit
 @testable import BookSync
 
 private final class ProgressBundleToken {}
@@ -40,6 +41,366 @@ private final class ProgressBundleToken {}
         await model.restore()
         do { try await body(model, repository, record) } catch { await model.close(); throw error }
         await model.close()
+    }
+
+    private func visibleHighlight(in reader: EPUBNavigatorViewController) async -> String? {
+        let query = """
+        (() => { const h = CSS.highlights.get('booksync-current');
+          if (!h) return null;
+          const r = [...h][0];
+          const visible = [...r.getClientRects()].some(b =>
+              b.width > 0 && b.height > 0 && b.right > 0 && b.left < innerWidth && b.bottom > 0 && b.top < innerHeight);
+          return visible ? (r.startContainer.parentElement?.closest('[id]')?.id ?? '') + '|' + r.toString() : null;
+        })()
+        """
+        return (try? await reader.evaluateJavaScript(query).get()) as? String
+    }
+
+    private func waitForReaderState(_ ready: () async -> Bool) async throws -> Bool {
+        let deadline = ContinuousClock.now + .seconds(3)
+        repeat {
+            if await ready() { return true }
+            try await Task.sleep(for: .milliseconds(30))
+        } while ContinuousClock.now < deadline
+        return false
+    }
+
+    private func cachedHighlightsAreClear(in reader: EPUBNavigatorViewController) async -> Bool {
+        let views = PublicationSession.webViews(in: reader.view)
+        guard !views.isEmpty else { return false }
+        for view in views {
+            let hasHighlight = try? await view.evaluateJavaScript("CSS.highlights?.has('booksync-current') ?? false")
+            guard hasHighlight as? Bool == false else { return false }
+        }
+        return true
+    }
+
+    @Test func narrationHighlightsTheVisibleSentenceAtAConfirmedPlayerTime() async throws {
+        try await withReader { model, _, _ in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator)
+            try #require(await model.seekAudio(to: 33)?.value == true)
+            try #require(model.coordinator?.progress.authority == .listening)
+            try #require(abs(model.time - 33) < 0.02)
+            #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" },
+                    "The trusted Homecoming heading should be highlighted in the visible reader")
+        }
+    }
+
+    @Test func narrationFollowsThePlayerAcrossAGapAtDifferentSpeeds() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator)
+            let initial = try await repository.load(record.id).session
+            defer { model.setPlaybackRate(1) }
+            for rate in [1.0, 1.5, 2.0] {
+                model.pause()
+                model.setPlaybackRate(rate)
+                #expect(model.playbackRate == rate)
+                try #require(await model.seekAudio(to: 25)?.value == true)
+                try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "|River Walk" })
+                try #require(await model.seekAudio(to: 31.25)?.value == true)
+                try #require(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+                #expect(model.coordinator?.progress.mappedSentence == nil)
+                model.togglePlayback()
+                try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+                let confirmed = try #require(model.player.position)
+                let delay = (confirmed - 32) / rate
+                // Report the first observable DOM result with its actual player position.
+                print("T12 generated cross-chapter 32s boundary at \(rate)×: observed \(confirmed)s media, estimated \(delay)s wall delay")
+                #expect(model.playing && delay >= 0 && delay < 1.5)
+                #expect(model.navigator === reader)
+            }
+            model.pause()
+            #expect(await model.writer?.flush() == true)
+            let saved = try await repository.load(record.id).session
+            #expect(saved.readerLocator == initial.readerLocator && saved.sourceAnchor == initial.sourceAnchor)
+            #expect(saved.mode == "listening" && (saved.audioTime ?? 0) >= 32 && (saved.audioTime ?? 0) < 35)
+        }
+    }
+
+    @Test func browserCanReturnToPlayingNarrationOrContinueFromASelection() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator), session = try #require(model.session)
+            try #require(await model.seekAudio(to: 38)?.value == true)
+            model.togglePlayback()
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" && model.playing })
+            let baseline = try #require(model.player.position)
+            let opening = try #require(model.chapters.first?.children.first)
+            await model.navigateToChapter(opening).value
+            try #require(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+            #expect(model.showsReturnToNarration && model.playing && model.coordinator?.progress.authority == .listening)
+            #expect((model.player.position ?? 0) >= baseline && abs((model.player.position ?? 0) - baseline) < 4)
+            #expect(reader.currentLocation?.href.string.hasSuffix("one.xhtml") == true)
+
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            model.returnToNarration()
+            #expect(model.showsReturnToNarration && (model.player.position ?? 0) < 32)
+            #expect(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+            try #require(await model.seekAudio(to: 39)?.value == true)
+            #expect(model.showsReturnToNarration && reader.currentLocation?.href.string.hasSuffix("one.xhtml") == true)
+            model.returnToNarration()
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+            #expect(!model.showsReturnToNarration && model.playing && abs((model.player.position ?? 0) - 39) < 3)
+            #expect(reader.currentLocation?.href.string.hasSuffix("two.xhtml") == true)
+
+            let select = """
+            (() => { const n = document.querySelector('p').firstChild;
+              const r = document.createRange(); r.selectNodeContents(n);
+              const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString(); })()
+            """
+            let text = "At last the river was still."
+            try #require(try await reader.evaluateJavaScript(select).get() as? String == text)
+            let chosen = try #require(session.sentences.first { $0.originalText == text })
+            await model.continueFromSelection().value
+            let selected = try await repository.load(record.id).session
+            #expect(!model.playing && !model.showsReturnToNarration && model.coordinator?.progress.authority == .reading)
+            #expect(selected.sourceAnchor == chosen.id && selected.mode == "reading")
+            #expect((39..<43).contains(selected.audioTime ?? 0))
+            #expect(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+        }
+    }
+
+    @Test func hiddenOrUnconfirmedPositionsCannotDecorateTheReader() async throws {
+        try await withReader { model, _, _ in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator)
+            try #require(await model.seekAudio(to: 10)?.value == true)
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "|River Walk" })
+            var delivery: CheckedContinuation<Void, Never>?
+            model.beforeSeekDelivery = { await withCheckedContinuation { delivery = $0 } }
+            defer {
+                model.beforeSeekDelivery = nil
+                delivery?.resume()
+            }
+            let seeking = try #require(model.seekAudio(to: 39))
+            try #require(try await waitForReaderState { delivery != nil })
+            try #require(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+            #expect(model.seeking && abs(model.time - 10) < 0.02)
+            #expect(reader.currentLocation?.href.string.hasSuffix("one.xhtml") == true)
+            model.fullPlayer = true
+            let tracked = try #require(delivery)
+            delivery = nil
+            model.beforeSeekDelivery = nil
+            tracked.resume()
+            try #require(await seeking.value)
+            #expect(abs(model.time - 39) < 0.02 && model.navigator === reader)
+            #expect(reader.currentLocation?.href.string.hasSuffix("one.xhtml") == true)
+            #expect(await cachedHighlightsAreClear(in: reader))
+            model.fullPlayer = false
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+            model.setReaderSceneActive(false)
+            try #require(await model.seekAudio(to: 18)?.value == true)
+            #expect(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+            #expect(reader.currentLocation?.href.string.hasSuffix("two.xhtml") == true)
+            model.setReaderSceneActive(true)
+            #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "|River Walk" })
+            #expect(abs(model.time - 18) < 0.02 && model.navigator === reader)
+
+            model.fullPlayer = true
+            try #require(await model.seekAudio(to: 31.65)?.value == true)
+            // Hold observer delivery to place reveal between two periodic samples.
+            let clockObserver = model.player.onChange
+            model.player.onChange = nil
+            defer { model.player.onChange = clockObserver }
+            model.togglePlayback()
+            try #require(try await waitForReaderState { (model.player.position ?? 0) > 32.1 })
+            #expect(model.time < 32)
+            model.fullPlayer = false
+            #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+        }
+    }
+
+    @Test func narrationRetainsTheSameHighlightThroughContinuityAndTurnsToAnExactLaterPage() async throws {
+        try await withReader(beforeOpen: { repository, record in
+            // Extend only this temporary repository's map. The T11 shared fixture keeps its original timings.
+            let book = try await repository.sourceURLs(record.id).book
+            let publication = try await PublicationSession.open(file: book)
+            let index = try BookAnchorIndex(sentences: publication.sentences.map(AlignmentSentence.init))
+            let provenance = try #require(record.map?.provenance)
+            let previous = try await repository.loadMap(id: record.id, expected: provenance, index: index)
+            let opening = try #require(previous.sentences.first)
+            let home = try #require(previous.sentences.last)
+            let later = try #require(publication.sentences.last { $0.originalText == "The café lantern shines." })
+            let encoded = try JSONSerialization.data(withJSONObject: ["sentenceID": later.id, "start": 16,
+                "totalWords": later.words.count, "matchedWords": later.words.count])
+            let laterTiming = try JSONDecoder().decode(SentenceTiming.self, from: encoded)
+            let spans = [
+                AudioSentenceSpan(sentenceID: opening.sentenceID, range: try .init(start: 8, end: 12)),
+                AudioSentenceSpan(sentenceID: opening.sentenceID, range: try .init(start: 12, end: 12.4), kind: .sentenceContinuity),
+                AudioSentenceSpan(sentenceID: opening.sentenceID, range: try .init(start: 12.4, end: 16)),
+                AudioSentenceSpan(sentenceID: later.id, range: try .init(start: 16, end: 26)),
+                AudioSentenceSpan(sentenceID: home.sentenceID, range: try .init(start: 32, end: 53)),
+            ]
+            let extended = try AlignmentMap(provenance: provenance, index: index, sentences: [opening, laterTiming, home], spans: spans)
+            _ = try await repository.publishMap(extended.encoded(), id: record.id, expected: provenance,
+                                                index: index, terminalJob: record.job)
+        }) { model, _, _ in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator), session = try #require(model.session)
+            defer { model.setPlaybackRate(1) }
+            model.setPlaybackRate(1.5)
+            try #require(await model.seekAudio(to: 11)?.value == true)
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "|River Walk" })
+            let beginning = try #require(await session.viewport(in: reader))
+            let retain = "(window.booksyncTestHighlight = CSS.highlights.get('booksync-current')) != null"
+            try #require(try await reader.evaluateJavaScript(retain).get() as? Bool == true)
+            model.togglePlayback()
+            try #require(try await waitForReaderState { model.time >= 12.45 })
+            let deduplicated = "window.booksyncTestHighlight === CSS.highlights.get('booksync-current')"
+            #expect(try await reader.evaluateJavaScript(deduplicated).get() as? Bool == true)
+            #expect(model.time < 16)
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "second|The café lantern shines." })
+            let after = try #require(await session.viewport(in: reader))
+            #expect(after.path == beginning.path && !after.isOnSamePage(as: beginning))
+            #expect(model.playing && (16..<19).contains(model.player.position ?? 0))
+            let preferences = model.readerPreferences
+            let layout = ReaderPreferences(fontScale: preferences.fontScale == 1.3 ? 1.1 : 1.3, theme: preferences.theme)
+            await model.setReaderPreferences(layout)
+            #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "second|The café lantern shines." })
+            await model.setReaderPreferences(preferences)
+        }
+    }
+
+    @Test func inFlightNarrationNavigationYieldsToAContentsCommand() async throws {
+        try await withReader { model, _, _ in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator), session = try #require(model.session)
+            let bend = try #require(model.chapters.first?.children.last)
+            var release: CheckedContinuation<Void, Never>?
+            var nativeMove: Bool?
+            session.submitNarrationResource = { reader, locator in
+                await withCheckedContinuation { release = $0 }
+                let moved = await reader.go(to: locator, options: .none)
+                nativeMove = moved
+                return moved
+            }
+            defer { release?.resume() }
+            try #require(await model.seekAudio(to: 33)?.value == true)
+            try #require(try await waitForReaderState { release != nil })
+            let contents = model.navigateToChapter(bend)
+            // Let the queued command run while the canceled native submission is still held.
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(model.explicitReaderCommand != nil)
+            let outstanding = try #require(release)
+            release = nil
+            outstanding.resume()
+            await contents.value
+            try #require(try await waitForReaderState { nativeMove != nil })
+            let visibleBend = """
+            (() => { const b = document.getElementById("bend's")?.getBoundingClientRect();
+              return !!b && b.right > 0 && b.left < innerWidth && b.bottom > 0 && b.top < innerHeight; })()
+            """
+            #expect(try await waitForReaderState { (try? await reader.evaluateJavaScript(visibleBend).get()) as? Bool == true })
+            #expect(model.showsReturnToNarration && abs(model.time - 33) < 0.02)
+            #expect(await cachedHighlightsAreClear(in: reader))
+        }
+    }
+
+    @Test func narrationRetriesARejectedResourceSubmission() async throws {
+        try await withReader { model, _, _ in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator), session = try #require(model.session)
+            var attempts = 0
+            session.submitNarrationResource = { reader, locator in
+                attempts += 1
+                if attempts == 1 { return false }
+                return await reader.go(to: locator, options: .none)
+            }
+            try #require(await model.seekAudio(to: 33)?.value == true)
+            #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+            #expect(attempts == 2)
+        }
+    }
+
+    @Test func returnWaitsForContentsAndCanRetryAFailedPausedRender() async throws {
+        try await withReader { model, _, _ in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator), session = try #require(model.session)
+            let bend = try #require(model.chapters.first?.children.last)
+            try #require(await model.seekAudio(to: 33)?.value == true)
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+            var reject = true
+            var attempts = 0
+            session.submitNarrationResource = { reader, locator in
+                attempts += 1
+                if reject { return false }
+                return await reader.go(to: locator, options: .none)
+            }
+            let contents = model.navigateToChapter(bend)
+            let accepted = try #require(model.explicitReaderCommand)
+            model.returnToNarration()
+            #expect(model.explicitReaderCommand == accepted)
+            await contents.value
+            try #require(try await waitForReaderState { attempts > 0 })
+            #expect(try await waitForReaderState { model.showsReturnToNarration })
+            let lastAttempt = attempts
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(attempts == lastAttempt && !model.playing)
+            reject = false
+            model.returnToNarration()
+            #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+            #expect(!model.showsReturnToNarration && abs(model.time - 33) < 0.02)
+        }
+    }
+
+    @Test func continueRejectsASelectionDisplacedByAnIssuedNarrationJump() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator), session = try #require(model.session)
+            var release: CheckedContinuation<Void, Never>?
+            var nativeMove: Bool?
+            session.submitNarrationResource = { reader, locator in
+                await withCheckedContinuation { release = $0 }
+                let moved = await reader.go(to: locator, options: .none)
+                nativeMove = moved
+                return moved
+            }
+            defer { release?.resume() }
+            try #require(await model.seekAudio(to: 33)?.value == true)
+            try #require(try await waitForReaderState { release != nil })
+            model.togglePlayback()
+            try #require(try await waitForReaderState { model.playing })
+            let original = try await repository.load(record.id).session
+            @MainActor func select(_ selector: String) async throws -> String? {
+                let script = """
+                (() => { const n = document.querySelector('\(selector)')?.firstChild;
+                  if (!n) return null;
+                  const r = document.createRange(); r.selectNodeContents(n);
+                  const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString(); })()
+                """
+                return try await reader.evaluateJavaScript(script).get() as? String
+            }
+            try #require(try await select("#first em") == "café")
+            let openingSelection = try #require(await session.selectedPosition(in: reader))
+            #expect(session.sentences.first(where: { $0.id == openingSelection.1 })?.originalText == "The café lantern shines.")
+            let displaced = model.continueFromSelection()
+            // Let a working native resolver reach the wait before the platform completes the issued jump.
+            let deadline = ContinuousClock.now + .milliseconds(750)
+            while model.explicitReaderCommand != nil && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(model.explicitReaderCommand != nil && model.playing)
+            let outstanding = try #require(release)
+            release = nil
+            outstanding.resume()
+            await displaced.value
+            try #require(try await waitForReaderState { nativeMove == true && reader.currentLocation?.href.string.hasSuffix("two.xhtml") == true })
+            let after = try await repository.load(record.id).session
+            #expect(model.playing && model.coordinator?.progress.authority == .listening)
+            #expect(after.sourceAnchor == original.sourceAnchor && after.readerLocator == original.readerLocator)
+            #expect(model.savedSentenceFeedback == nil)
+
+            let text = "At last the river was still."
+            try #require(try await select("p") == text)
+            let chosen = try #require(session.sentences.first { $0.originalText == text })
+            await model.continueFromSelection().value
+            let committed = try await repository.load(record.id).session
+            #expect(!model.playing && model.coordinator?.progress.authority == .reading)
+            #expect(committed.sourceAnchor == chosen.id && committed.mode == "reading")
+            #expect((committed.audioTime ?? 0) >= 33 && model.savedSentenceFeedback != nil)
+        }
     }
 
     @Test func adoptionAndMappedChapterSwitchPreserveExactOriginalTime() async throws {

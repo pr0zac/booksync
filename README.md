@@ -541,6 +541,27 @@ temporary generated/public hosted repositories and manual prepared-book switches
 Use a new result filename each run. Remove only the recorded generated entries
 and exact task-owned Documents copies when finished; preserve other library data.
 
+## Live narration regression
+
+The `ProgressCoordinatorTests` selector above also runs the generated native
+narration cases. They use actual AVPlayer time and check the exact visible
+source range in WebKit. The cases cover gaps, speed, page and chapter movement,
+manual browsing, Return to narration, and selection while a reader action is
+pending. Use the same selector against a signed device build for the focused
+physical check.
+
+Run `ProgressSwitchingUITests` by itself to exercise Return to narration through
+the real controls. Start with a fresh generated **BookSync Switch Test** entry.
+If repeating from earlier generated state, remove only that known disposable
+simulator pair and keep the two checksum-verified seed inputs above. Use a new
+result bundle path. The UI test captures only generated passages.
+
+The artificial map separates renderer and playback behavior from alignment
+accuracy. For personal acceptance on the phone, use the existing prepared Alice
+sample. Start listening at a matched passage and collapse full Player to see the
+reader and compact controls. Turn a page to suspend following, then tap Return
+to narration to catch up at the current time.
+
 ## Physical-device check
 
 The simplest route is Xcode Run on the connected phone using your signing team.

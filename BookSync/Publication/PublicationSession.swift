@@ -29,6 +29,11 @@ final class PublicationSession: EPUBNavigatorDelegate {
     var onUserSettled: (() -> Void)?
     var onUserMoveCancelled: (() -> Void)?
     var onUserMoveUnresolved: (() -> Void)?
+    var awaitUserNavigation: (() async -> Bool)?
+    // A focused seam for delayed or rejected native narration navigation in generated tests.
+    var submitNarrationResource: (EPUBNavigatorViewController, Locator) async -> Bool = {
+        await $0.go(to: $1, options: .none)
+    }
     private var dragToken: InputObservableToken?
     private struct UserDrag {
         let request: UUID
@@ -168,6 +173,8 @@ final class PublicationSession: EPUBNavigatorDelegate {
             pendingUserRequest = request
             Task {
                 defer { self.finishUserRequest(request) }
+                if let awaitUserNavigation, !(await awaitUserNavigation()) { self.onUserMoveCancelled?(); return }
+                guard self.navigationRequest == request, !Task.isCancelled else { return }
                 let before = await self.viewport(in: navigator)
                 guard self.navigationRequest == request else { return }
                 guard await navigator.go(to: link, options: .none) else { self.onUserMoveCancelled?(); return }
@@ -203,15 +210,16 @@ final class PublicationSession: EPUBNavigatorDelegate {
     }
 
     func highlight(_ sentenceID: String, in navigator: EPUBNavigatorViewController, following: Bool,
-                   whileCurrent: () -> Bool = { true }) async throws {
+                   timeout: Duration = .seconds(30), whileCurrent: () -> Bool = { true }) async throws {
         guard !Task.isCancelled, whileCurrent() else { throw CancellationError() }
         guard navigator.publication === publication, let sentence = byID[sentenceID] else { throw PublicationSessionError.unknownSentence }
         let request = UUID(); navigationRequest = request
         func current() -> Bool { !Task.isCancelled && navigationRequest == request && whileCurrent() }
         guard await clearHighlight(in: navigator, whileCurrent: current), current() else { throw CancellationError() }
         let script = try PreciseSentenceScript.make(sentence: sentence, scroll: navigator.presentation.scroll, follow: following)
+        let deadline = ContinuousClock.now + timeout
         var requestedResource = false
-        for attempt in 0..<300 {
+        for attempt in 0..<300 where ContinuousClock.now < deadline {
             try Task.checkCancellation()
             guard current() else { throw CancellationError() }
             let evaluated = await navigator.evaluateJavaScript(script)
@@ -222,9 +230,10 @@ final class PublicationSession: EPUBNavigatorDelegate {
                 if reason == "resource" {
                     guard following, let href = AnyURL(string: sentence.href) else { throw PublicationSessionError.unresolvedSource(reason) }
                     if !requestedResource {
-                        requestedResource = true
                         guard await clearHighlight(in: navigator, whileCurrent: current), current() else { throw CancellationError() }
-                        _ = await navigator.go(to: Locator(href: href, mediaType: .xhtml, locations: .init(progression: 0)), options: .none)
+                        guard ContinuousClock.now < deadline else { break }
+                        requestedResource = await submitNarrationResource(navigator,
+                            Locator(href: href, mediaType: .xhtml, locations: .init(progression: 0)))
                         guard current() else { throw CancellationError() }
                     }
                 } else if attempt > 20 { throw PublicationSessionError.unresolvedSource(reason) }

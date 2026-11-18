@@ -15,7 +15,10 @@ extension IndependentUseModel {
         guard coordinator?.adopted == true else { return }
         if pendingListen || switchingReader { pause() }
         else { invalidateSwitch() }
-        if coordinator?.progress.authority == .listening { coordinator?.handle(.browse) }
+        if coordinator?.progress.authority == .listening {
+            coordinator?.handle(.browse)
+            reconcileNarration()
+        }
     }
 
     func persistProgress() {
@@ -35,6 +38,7 @@ extension IndependentUseModel {
             }
             let effects = coordinator?.handle(.readerSelection(anchor)) ?? []
             if effects.contains(.pause) { stopTransport() }
+            reconcileNarration()
         }
         guard let coordinator else { return }
         writer?.enqueue {
@@ -51,8 +55,7 @@ extension IndependentUseModel {
 
     private func waitForReader(_ intent: UUID, joinMoves: Bool) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(5)
-        while !readerMounted || (joinMoves && (queuedPage != nil || session?.hasPendingUserMove == true ||
-                                                readerSavePending || explicitReaderCommand != nil)) {
+        while !readerMounted || (joinMoves && hasPendingReaderMove) {
             guard current(intent), ContinuousClock.now < deadline else { return false }
             try? await Task.sleep(for: .milliseconds(35))
         }
@@ -221,6 +224,7 @@ extension IndependentUseModel {
         session?.cancelNavigation()
         let intent = switchIntent
         coordinator = nil
+        reconcileNarration()
         unavailableSwitch = nil
         independentMode = target
         writer?.opened(target)

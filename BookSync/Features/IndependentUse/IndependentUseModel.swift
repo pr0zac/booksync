@@ -30,14 +30,26 @@ final class IndependentUseModel: ObservableObject {
     let mode: IndependentUseMode
     let experimental: Bool
     @Published var coordinator: ProgressCoordinator?
-    @Published var fullPlayer = false
+    @Published var fullPlayer = false {
+        didSet {
+            guard fullPlayer != oldValue else { return }
+            if !fullPlayer && canSampleAudio && coordinator?.progress.authority == .listening { readPlayerState() }
+            else { reconcileNarration() }
+        }
+    }
     @Published var unavailableSwitch: IndependentUseMode?
     @Published var pendingListen = false
-    @Published var switchingReader = false
+    @Published var switchingReader = false {
+        didSet { if switchingReader != oldValue { reconcileNarration() } }
+    }
     @Published var independentMode: IndependentUseMode?
     let detailsEntryIntent: UUID
     var switchIntent: UUID
     var readerMounted = false
+    private let narrationFollower = NarrationFollower()
+    private var readerSceneActive = true
+    private var refreshingReaderLayout = false
+    private var returnToNarrationTask: Task<Void, Never>?
     private var savedReaderUnresolvable = false
     var queuedPage: UUID?
     private var opening = false
@@ -133,6 +145,7 @@ final class IndependentUseModel: ObservableObject {
                 if self.coordinator != nil {
                     self.invalidateSwitch()
                     self.stopTransport()
+                    self.reconcileNarration()
                 }
                 self.message = "Unable to save position. Reopen this book to try again."
             }
@@ -171,6 +184,7 @@ final class IndependentUseModel: ObservableObject {
             self.writer = writer
             if coordinator == nil { writer.opened(mode) }
             loading = false
+            reconcileNarration()
         } catch {
             guard generation == token, !Task.isCancelled else { return }
             readerIntent = UUID()
@@ -238,6 +252,12 @@ final class IndependentUseModel: ObservableObject {
             self?.dismissSavedSentenceFeedback()
             self?.readerIntent = UUID(); self?.explicitReaderCommand = nil; self?.pendingRestore = nil
         }
+        if experimental {
+            session.awaitUserNavigation = { [weak self] in
+                guard let self else { return false }
+                return await self.narrationFollower.waitForNavigationSettlement()
+            }
+        }
         session.onUserPageTurn = { [weak self] locator in self?.save(locator) }
         session.onUserSettled = { [weak self] in self?.save() }
         session.onUserMoveUnresolved = { [weak self] in self?.readerCaptureFailed = true }
@@ -272,6 +292,7 @@ final class IndependentUseModel: ObservableObject {
 
     func storeMappedRead(_ anchor: String, at time: Double, locator: Locator?, href: String) {
         coordinator?.handle(.read(pausedTime: time))
+        reconcileNarration()
         readerCaptureFailed = false
         savedReaderUnresolvable = false
         readerAnchor = anchor
@@ -295,7 +316,11 @@ final class IndependentUseModel: ObservableObject {
 
     private func save(_ locator: Locator? = nil, chapter: (target: PublicationSession.ChapterTarget, link: Link)? = nil) {
         guard let session, let navigator, let confirmed = chapter?.target.viewport ?? session.confirmedViewport else { return }
-        if coordinator?.progress.authority == .listening { coordinator?.handle(.browse); return }
+        if coordinator?.progress.authority == .listening {
+            coordinator?.handle(.browse)
+            reconcileNarration()
+            return
+        }
         cancelReaderSave()
         // A verified move supersedes the previous exact resume even while WebKit resolves its sentence.
         if coordinator?.adopted == true {
@@ -377,7 +402,10 @@ final class IndependentUseModel: ObservableObject {
     func restore() async {
         guard let session, let navigator else { return }
         guard !experimental || !readerMounted else { return }
-        defer { readerMounted = true }
+        defer {
+            readerMounted = true
+            reconcileNarration()
+        }
         let token = readerIntent, layout = layoutRequest, anchor = pendingRestore
         pendingRestore = nil
         do {
@@ -410,23 +438,31 @@ final class IndependentUseModel: ObservableObject {
         dismissSavedSentenceFeedback()
         let layout = UUID(), user = readerIntent
         layoutRequest = layout
+        refreshingReaderLayout = true
+        reconcileNarration()
+        defer {
+            if layoutRequest == layout {
+                refreshingReaderLayout = false
+                reconcileNarration()
+            }
+        }
         func current() -> Bool {
             layoutRequest == layout && readerIntent == user && closingTask == nil && !Task.isCancelled
         }
         func failure(_ text: String) { lastLayoutError = text; message = text }
         let deadline = ContinuousClock.now + .seconds(3)
-        while explicitReaderCommand != nil || session.hasPendingUserMove || readerSavePending {
+        while hasPendingReaderMove {
             guard current() else { return }
             guard ContinuousClock.now < deadline else { failure("Unable to change layout while saving this page."); return }
             try? await Task.sleep(for: .milliseconds(40))
         }
-        guard current() else { return }
-        let previewing = coordinator?.progress.authority == .listening && coordinator?.progress.following == false
-        var anchor = previewing ? nil : readerAnchor
-        let raw = previewing ? nil : rawContentsAnchor
+        guard current(), await narrationFollower.waitForNavigationSettlement(), current() else { return }
+        let listening = coordinator?.progress.authority == .listening
+        var anchor = listening ? nil : readerAnchor
+        let raw = listening ? nil : rawContentsAnchor
         if anchor == nil, raw == nil { anchor = await session.firstFullyVisibleSentence(in: navigator) }
         guard current() else { return }
-        if !previewing && !savedReaderUnresolvable { readerAnchor = anchor }
+        if !listening && !savedReaderUnresolvable { readerAnchor = anchor }
         session.cancelNavigation()
         let previous = readerPreferences, preferences = requested ?? previous
         let style = navigator.traitCollection.userInterfaceStyle
@@ -486,6 +522,10 @@ final class IndependentUseModel: ObservableObject {
             do {
                 switch command {
                 case let .contents(link):
+                    guard await narrationFollower.waitForNavigationSettlement() else {
+                        throw PublicationSessionError.unresolvedSource("narration-transition")
+                    }
+                    guard readerIntent == token, !Task.isCancelled else { return }
                     let target = try await session.openChapter(link, in: navigator)
                     guard readerIntent == token else { return }
                     // Once the target is verified it is a confirmed user page.
@@ -497,7 +537,10 @@ final class IndependentUseModel: ObservableObject {
                     _ = await writer?.flush()
                     return
                 case .selection:
-                    guard let selected = await session.selectedPosition(in: navigator, feedbackToken: token) else {
+                    guard let selected = await session.selectedPosition(in: navigator, feedbackToken: token, awaitNavigationSettlement: {
+                        guard self.coordinator?.progress.authority == .listening else { return true }
+                        return await self.narrationFollower.waitForNavigationSettlement()
+                    }) else {
                         throw PublicationSessionError.unresolvedSource("selection")
                     }
                     (locator, anchor) = selected
@@ -555,7 +598,8 @@ final class IndependentUseModel: ObservableObject {
         queuedPage = token
         return Task {
             defer { if queuedPage == token { queuedPage = nil } }
-            guard readerIntent == user, queuedPage == token else { return false }
+            guard await narrationFollower.waitForNavigationSettlement(),
+                  readerIntent == user, queuedPage == token, !Task.isCancelled else { return false }
             return await session.turnPage(forward: forward, in: navigator)
         }
     }
@@ -616,6 +660,75 @@ final class IndependentUseModel: ObservableObject {
             if audioReady, seeking || !canSampleAudio { writer?.audioPosition(time) }
             else { saveAudio() }
         }
+        reconcileNarration()
+    }
+
+    var showsReturnToNarration: Bool {
+        coordinator?.progress.authority == .listening && coordinator?.progress.following == false
+    }
+
+    private var canResumeNarration: Bool {
+        showsReturnToNarration && readerMounted && readerSceneActive && !fullPlayer && !switchingReader &&
+        !seeking && canSampleAudio && seekSucceeded && closeDeadline == nil && !writingFailed &&
+        coordinator?.progress.snapshot.pendingSeekTarget == nil
+    }
+
+    var canReturnToNarration: Bool {
+        canResumeNarration && coordinator?.progress.mappedSentence != nil
+    }
+
+    var hasPendingReaderMove: Bool {
+        queuedPage != nil || explicitReaderCommand != nil || session?.hasPendingUserMove == true || readerSavePending
+    }
+
+    func returnToNarration() {
+        guard canReturnToNarration, returnToNarrationTask == nil else { return }
+        let reader = readerIntent, transport = switchIntent, layout = layoutRequest
+        returnToNarrationTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.returnToNarrationTask = nil }
+            @MainActor func current() -> Bool {
+                self.canResumeNarration && self.readerIntent == reader && self.switchIntent == transport &&
+                self.layoutRequest == layout && !Task.isCancelled
+            }
+            let deadline = ContinuousClock.now + .seconds(3)
+            while self.hasPendingReaderMove || self.refreshingReaderLayout {
+                guard current(), ContinuousClock.now < deadline else { return }
+                do { try await Task.sleep(for: .milliseconds(30)) } catch { return }
+            }
+            guard current(), let position = self.player.position else { return }
+            self.time = position
+            self.coordinator?.handle(.audioPosition(position))
+            self.coordinator?.handle(.returnToNarration)
+            self.reconcileNarration()
+        }
+    }
+
+    func setReaderSceneActive(_ active: Bool) {
+        guard active != readerSceneActive else { return }
+        readerSceneActive = active
+        if active { readPlayerState() }
+        else { reconcileNarration() }
+    }
+
+    func reconcileNarration() {
+        guard experimental, let session, let navigator else { return }
+        var sentence: String?
+        if !loading, readerMounted, readerSceneActive, !fullPlayer, !switchingReader, !refreshingReaderLayout,
+           closeDeadline == nil, !writingFailed, canSampleAudio, seekSucceeded, !seeking,
+           let coordinator, coordinator.adopted, coordinator.progress.authority == .listening,
+           coordinator.progress.following, coordinator.progress.snapshot.pendingSeekTarget == nil {
+            sentence = coordinator.progress.mappedSentence
+        } else { sentence = nil }
+        // Keep Return available after a settled paused render fails. Playing narration
+        // can continue to the next admitted sentence without retrying the failed ID per tick.
+        if let selected = sentence, !playing && narrationFollower.failedSentence == selected {
+            coordinator?.handle(.browse)
+            sentence = nil
+        }
+        narrationFollower.display(sentence, in: session, navigator: navigator) { [weak self] in
+            self?.reconcileNarration()
+        }
     }
 
     var confirmedTime: Double? {
@@ -647,6 +760,7 @@ final class IndependentUseModel: ObservableObject {
                 persistProgress()
             }
         } else { writer?.audioPosition(value) }
+        reconcileNarration()
     }
 
     private func readPlayerState() {
@@ -661,6 +775,7 @@ final class IndependentUseModel: ObservableObject {
                 coordinator?.handle(.audioPosition(value))
             }
         }
+        reconcileNarration()
     }
 
     private func updateRateNotice(preferred: Double) {
@@ -689,6 +804,7 @@ final class IndependentUseModel: ObservableObject {
         let token = UUID(), intent = switchIntent
         if canSampleAudio, let baseline = player.position { time = baseline }
         seekToken = token; seekTarget = target; seeking = true; canSampleAudio = false; seekSucceeded = false
+        reconcileNarration()
         let nativeSeek = player.beginSeek(to: target)
         seekTask?.cancel()
         let task = Task { [self] in
@@ -711,6 +827,7 @@ final class IndependentUseModel: ObservableObject {
             if let revision {
                 let effects = coordinator?.handle(.seekCompleted(revision: revision, success: true, actualTime: value)) ?? []
                 if coordinator?.progress.revision != revision { coordinator?.handle(.audioPosition(value)) }
+                reconcileNarration()
                 persistProgress()
                 let saved = await writer.flush()
                 guard saved, intent == switchIntent, seekToken == token, closingTask == nil, !writingFailed else { return saved }
@@ -741,6 +858,7 @@ final class IndependentUseModel: ObservableObject {
             }
         } else { pause() }
         audioReady = false
+        reconcileNarration()
         message = "Playback failed. Reopen the audiobook or import a playable copy."
     }
 
@@ -761,6 +879,7 @@ final class IndependentUseModel: ObservableObject {
         if let closingTask { return closingTask }
         let deadline = ContinuousClock.now + .seconds(3)
         closeDeadline = deadline
+        reconcileNarration()
         dismissSavedSentenceFeedback()
         let key = handoffKey, token = UUID(), previous = Self.handoffs[key]?.task
         generation = UUID(); layoutRequest = UUID()
@@ -790,7 +909,7 @@ final class IndependentUseModel: ObservableObject {
             readerIntent = UUID(); explicitReaderCommand = nil
             if let navigator { session?.detach(from: navigator) }
             session?.onUserPageTurn = nil; session?.onUserSettled = nil; session?.onUserBrowse = nil
-            session?.onUserMoveUnresolved = nil
+            session?.onUserMoveUnresolved = nil; session?.awaitUserNavigation = nil
             cancelReaderSave(); pendingRestore = nil
             navigator = nil; session = nil
             let saved = audioComplete && captureComplete

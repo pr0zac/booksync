@@ -1,3 +1,4 @@
+import Vision
 import XCTest
 
 final class ProgressSwitchingUITests: XCTestCase {
@@ -61,6 +62,24 @@ final class ProgressSwitchingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Expand player"].waitForExistence(timeout: 5))
         XCTAssertTrue(pause.exists)
         capture("Reader with compact player while listening", app)
+        // Keep the media clock fixed while verifying the actual SwiftUI button and reflow.
+        pause.tap()
+        let previewTime = try XCTUnwrap(seconds())
+        XCTAssertTrue((8..<26).contains(previewTime))
+        try choose("Homecoming", in: app, nested: false)
+        let returnToNarration = app.buttons["Return to narration"]
+        XCTAssertTrue(returnToNarration.waitForExistence(timeout: 8))
+        XCTAssertTrue(wait { self.renders("the river was still", in: app) })
+        XCTAssertEqual(seconds(), previewTime)
+        returnToNarration.tap()
+        var restoredFrames = 0
+        XCTAssertTrue(wait {
+            let restored = !returnToNarration.exists && self.renders("River Walk", in: app)
+            restoredFrames = restored ? restoredFrames + 1 : 0
+            return restoredFrames >= 2
+        })
+        XCTAssertEqual(seconds(), previewTime)
+        capture("Returned to the unchanged narration position", app)
         app.buttons["Read"].tap()
         XCTAssertTrue(listen.waitForExistence(timeout: 8))
         try choose("Homecoming", in: app, nested: false)
@@ -96,6 +115,14 @@ final class ProgressSwitchingUITests: XCTestCase {
         #else
         throw XCTSkip("Requires the generated fixture simulator.")
         #endif
+    }
+
+    @MainActor private func renders(_ phrase: String, in app: XCUIApplication) -> Bool {
+        guard let image = app.screenshot().image.cgImage else { return false }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        guard (try? VNImageRequestHandler(cgImage: image).perform([request])) != nil else { return false }
+        return request.results?.contains { $0.topCandidates(1).first?.string.localizedCaseInsensitiveContains(phrase) == true } == true
     }
 
     @MainActor private func capture(_ name: String, _ app: XCUIApplication) {

@@ -24,7 +24,8 @@ extension PublicationSession {
     })()
     """
 
-    func selectedPosition(in navigator: EPUBNavigatorViewController, feedbackToken: UUID? = nil) async -> (Locator, String)? {
+    func selectedPosition(in navigator: EPUBNavigatorViewController, feedbackToken: UUID? = nil,
+                          awaitNavigationSettlement: (@MainActor () async -> Bool)? = nil) async -> (Locator, String)? {
         let request = navigationRequest
         guard let before = await viewport(in: navigator),
               case let .success(raw) = await navigator.evaluateJavaScript(Self.selectionIdentity),
@@ -42,9 +43,12 @@ extension PublicationSession {
                   let parts = value as? [Any], parts.first as? String == signature,
                   let result = parts.last as? [String: Any] else { return nil }
             if result["ok"] as? Bool == true {
-                guard await viewport(in: navigator) == before, request == navigationRequest,
+                // Keep the original source, locator, and selection checks across an issued narration jump.
+                if let awaitNavigationSettlement, !(await awaitNavigationSettlement()) { return nil }
+                guard request == navigationRequest, !Task.isCancelled,
+                      await viewport(in: navigator) == before, request == navigationRequest,
                       case let .success(last) = await navigator.evaluateJavaScript(Self.selectionIdentity),
-                      last as? String == signature, request == navigationRequest else { return nil }
+                      last as? String == signature, request == navigationRequest, !Task.isCancelled else { return nil }
                 return (locator, candidate.id)
             }
             switch result["side"] as? Int {

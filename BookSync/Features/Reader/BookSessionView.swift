@@ -53,6 +53,10 @@ struct BookSessionView: View {
                 }
             }
             if canUseBook && !model.fullPlayer && model.coordinator?.adopted == true {
+                if model.showsReturnToNarration {
+                    Button("Return to narration") { model.returnToNarration() }
+                        .disabled(!model.canReturnToNarration)
+                }
                 CompactPlayerView(model: model) { model.fullPlayer = true }
             }
             if model.switchingReader { ProgressView("Opening the corresponding passage…") }
@@ -60,12 +64,16 @@ struct BookSessionView: View {
         .navigationTitle(model.fullPlayer ? "Listen" : "Read")
         .navigationBarTitleDisplayMode(.inline)
         .task {
+            model.setReaderSceneActive(scenePhase == .active)
             if scenePhase != .active { model.pause() }
             await model.open()
             await model.enterFromDetails()
         }
         .onDisappear { model.beginClose() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { model.pause() } }
+        .onChange(of: scenePhase) { _, phase in
+            model.setReaderSceneActive(phase == .active)
+            if phase != .active { model.pause() }
+        }
         .onChange(of: model.unavailableSwitch) { _, target in showGapChoice = target != nil }
         .alert("Synchronization is unavailable at this position.", isPresented: $showGapChoice,
                presenting: model.unavailableSwitch) { target in
