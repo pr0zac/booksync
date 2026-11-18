@@ -33,6 +33,10 @@ format. Equal percentages through the files are not sufficient for alignment.
 
 ### Proposed defaults for this initial spec
 
+- Playback speed defaults to1× and retains a supported R04 preset app-wide in
+  local preferences, separately from per-book progress. This is the T10
+  implementation default, not an owner-confirmed new requirement.
+
 These make the first version concrete and can be revised during review:
 
 - Native Swift app with SwiftUI screens and an embedded EPUB navigator.
@@ -455,6 +459,10 @@ supports it. Progress can move backward; it is not the maximum ever reached.
   on pause, seek completion, mode switch, and lifecycle transitions when allowed.
   Save settled reading navigation promptly. Unexpected process death may lose at
   most the last periodic playback interval under normal writable-storage conditions.
+- A bounded close result must retain ordering for accepted pending saves. If
+  storage finishes later, a same-book reopen must respect that drain rather than
+  allow an old write to overwrite a newer position. A close timeout must not
+  fabricate the requested audio target as a completed native seek.
 - Exclude regenerable decoded audio and scratch artifacts from device backup.
   Keep originals, essential state, and alignment data in app-owned persistent
   storage; document their actual backup policy. No app-level upload, analytics,
@@ -526,6 +534,11 @@ and model availability. [SpeechAnalyzer overview](https://developer.apple.com/vi
 | Chapter anchors plus proportional estimates | Cheap baseline for experiments. | Insufficient for the required sentence precision; not an acceptable implementation. |
 
 ### Component boundaries and pipeline
+
+Implementation sequence: T10 produces standalone full/compact transport sharing
+one listening session. T11 composes that compact transport alongside the Reader
+under its shared progress authority, preserving R09's final screen placement
+without a second same-pair writer. T14 completes background/remote behavior.
 
 ```text
 Files picker -> ImportService -> app-owned source files + library record

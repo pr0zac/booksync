@@ -8,6 +8,7 @@ struct IndependentUseView: View {
     @StateObject private var model: IndependentUseModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var readerPanel: ReaderControlsView.Panel?
+    @State private var compactPlayer = false
     private let mode: IndependentUseMode
 
     init(bookID: UUID, mode: IndependentUseMode, repository: LibraryRepository) {
@@ -38,11 +39,8 @@ struct IndependentUseView: View {
                     Button("Next") { model.page(true) }
                 }.padding(.horizontal)
             } else if model.audioReady && mode == .listening {
-                Text("Independent listening").font(.headline)
-                Text(Duration.seconds(model.time).formatted(.time(pattern: .hourMinuteSecond)))
-                    .monospacedDigit().accessibilityLabel("Elapsed time")
-                Button(model.playing ? "Pause" : "Play") { model.togglePlayback() }
-                    .buttonStyle(.borderedProminent)
+                if compactPlayer { CompactPlayerView(model: model) { compactPlayer = false } }
+                else { FullPlayerView(model: model) { compactPlayer = true } }
             }
         }
         .navigationTitle(mode == .reading ? "Read" : "Listen")
@@ -57,6 +55,9 @@ struct IndependentUseView: View {
         }
         .onChange(of: readerPanel) { _, panel in if panel != nil { model.dismissSavedSentenceFeedback() } }
         .sheet(item: $readerPanel) { ReaderControlsView(model: model, panel: $0) }
+        #if DEBUG
+        .preferredColorScheme(mode == .listening && CommandLine.arguments.contains("--player-review-dark") ? .dark : nil)
+        #endif
         .task { await model.open() }
         .onDisappear { model.beginClose() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { model.pause() } }

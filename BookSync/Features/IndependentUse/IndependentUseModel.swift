@@ -1,19 +1,10 @@
 import AVFoundation
+import BookSyncAudio
 import BookSyncStorage
 import Foundation
 import ReadiumNavigator
 import ReadiumShared
 import UIKit
-
-struct IndependentAudioSaveCadence {
-    private var baseline: Double
-    init(start: Double) { baseline = start }
-    mutating func shouldSave(at time: Double) -> Bool {
-        guard abs(time - baseline) >= 5 else { return false }
-        baseline = time
-        return true
-    }
-}
 
 // Each queued snapshot follows the prior event. A failed or stale write stops the
 // queue; an older event is never rebased onto another session's newer progress.
@@ -25,6 +16,7 @@ final class IndependentSessionWriter {
     private var tail: Task<Bool, Never>?
     private var accepting = true
     var onFailure: (() -> Void)?
+    var beforeNextWrite: (() async -> Void)?
 
     init(id: UUID, repository: LibraryRepository, session: SessionSnapshot) {
         self.id = id; self.repository = repository; self.session = session
@@ -34,8 +26,11 @@ final class IndependentSessionWriter {
         let expected = session.eventRevision
         change(&session); session.eventRevision += 1
         let snapshot = session, previous = tail, repository = repository, id = id
+        let barrier = beforeNextWrite
+        beforeNextWrite = nil
         tail = Task { [weak self] in
             if let previous, !(await previous.value) { return false }
+            await barrier?()
             do {
                 _ = try await repository.updateSession(id, session: snapshot, expectedEventRevision: expected)
                 return true
@@ -74,6 +69,7 @@ final class IndependentUseModel: ObservableObject {
     private static var handoffs: [HandoffKey: Handoff] = [:]
     private var handoffKey: HandoffKey { HandoffKey(repository: ObjectIdentifier(repository), id: id) }
     private var closingTask: Task<Bool, Never>?
+    private var closeDeadline: ContinuousClock.Instant?
     @Published var loading = true
     @Published var message: String?
     @Published var navigator: EPUBNavigatorViewController?
@@ -85,6 +81,10 @@ final class IndependentUseModel: ObservableObject {
     private let repository: LibraryRepository
     private let captureSentence: (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String?
     private var writer: IndependentSessionWriter?
+    // Test barrier for the next accepted snapshot, after native confirmation.
+    func beforeNextSessionWrite(_ barrier: @escaping () async -> Void) {
+        writer?.beforeNextWrite = barrier
+    }
     private var session: PublicationSession?
     @Published private(set) var readerPreferences: ReaderPreferences
     @Published private(set) var chapters: [ReaderChapter] = []
@@ -102,30 +102,51 @@ final class IndependentUseModel: ObservableObject {
     private var readerSaveToken = UUID()
     private var readerSavePending = false
     private var readerCaptureFailed = false
-    private var player: AVPlayer?
-    private var observer: Any?
+    private let player = AudioPlayer()
+    private let playerPreferences: PlayerPreferencesStore
+    var beforeSeekDelivery: (() async -> Void)?
+    private var canSampleAudio = false
+    private let activationFailure = "Unable to start audio playback. Try Play again."
+    private let releaseFailure = "Audio is paused, but the audio session could not be released."
+    private let seekFailure = "Unable to seek. Choose a position to try again."
+    private var periodicSave: Task<Void, Never>?
+    private var seekTask: Task<Bool, Never>?
+    private var seekToken = UUID()
+    private var seekTarget: Double?
     private var notifications: [NSObjectProtocol] = []
-    private var itemStatus: NSKeyValueObservation?
     private var generation = UUID()
-    private var cadence = IndependentAudioSaveCadence(start: 0)
-    private var duration = 0.0
-    private var ownsAudioSession = false
+    private let audioSession: ForegroundAudioSession
+    private var playIntent: UUID?
+    private var sessionAcquired = false
+    private var seekSucceeded = true
+    @Published private(set) var startingPlayback = false
+    @Published private(set) var duration = 0.0
+    @Published private(set) var audioTitle = ""
+    @Published private(set) var audioChapters: [AudioChapter] = []
+    @Published private(set) var loadingChapters = false
+    @Published private(set) var chaptersUnavailable = false
+    @Published private(set) var playbackRate = 1.0
+    @Published private(set) var seeking = false
+    @Published private(set) var rateNotice: String?
 
     init(id: UUID, mode: IndependentUseMode, repository: LibraryRepository,
          preferencesStore: ReaderPreferencesStore = ReaderPreferencesStore(),
+         playerPreferences: PlayerPreferencesStore = PlayerPreferencesStore(),
+         audioSession: ForegroundAudioSession = .shared,
          captureSentence: @escaping (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String? = { await $0.firstFullyVisibleSentence(in: $1, at: $2) }) {
         self.id = id; self.mode = mode; self.repository = repository; self.captureSentence = captureSentence
+        self.playerPreferences = playerPreferences; self.audioSession = audioSession
         self.preferencesStore = preferencesStore; readerPreferences = preferencesStore.load()
     }
     func open() async {
         let token = generation
-        if let handoff = Self.handoffs[handoffKey] {
+        while let handoff = Self.handoffs[handoffKey] {
             let saved = await handoff.task.value
             guard generation == token, !Task.isCancelled else { return }
             if Self.handoffs[handoffKey]?.token == handoff.token { Self.handoffs.removeValue(forKey: handoffKey) }
             if !saved { message = "The previous position could not be fully saved. Check your position." }
         }
-        closingTask = nil
+        closingTask = nil; closeDeadline = nil
         do {
             let record = try await repository.load(id)
             let urls = try await repository.sourceURLs(id)
@@ -169,38 +190,35 @@ final class IndependentUseModel: ObservableObject {
                 session.onUserMoveUnresolved = { [weak self] in self?.readerCaptureFailed = true }
                 self.session = session; self.navigator = navigator
             } else {
-                let asset = AVURLAsset(url: urls.audio, options: [
-                    AVURLAssetOverrideMIMETypeKey: record.audioFormat == .mp3 ? "audio/mpeg" : "audio/mp4",
-                    AVURLAssetReferenceRestrictionsKey: NSNumber(value: 0xFFFF)
-                ])
-                guard try await asset.load(.isPlayable) else { throw LibraryError.missingSource }
+                player.onFailure = { [weak self] in
+                    guard let self, self.generation == token else { return }
+                    self.playbackFailed()
+                }
+                let speed = playerPreferences.loadRate()
+                try await player.open(url: urls.audio, mimeType: record.audioFormat == .mp3 ? "audio/mpeg" : "audio/mp4",
+                                      durationLimit: record.duration, initialTime: record.session.audioTime ?? 0, rate: speed)
                 guard generation == token, !Task.isCancelled else { return }
-                let item = AVPlayerItem(asset: asset)
-                let player = AVPlayer(playerItem: item)
-                // A seek issued before the player item is ready can be rejected.
-                // Never publish or save a zero position as a successful restore.
-                for _ in 0..<100 {
-                    if item.status != .unknown { break }
-                    try await Task.sleep(for: .milliseconds(50))
-                    guard generation == token, !Task.isCancelled else { return }
+                guard player.position != nil else { throw AudioPlayer.Failure.unavailable }
+                audioTitle = record.title
+                duration = player.duration
+                audioReady = true; canSampleAudio = true
+                readPlayerState()
+                updateRateNotice(preferred: speed)
+                player.onChange = { [weak self] in
+                    guard let self, self.generation == token else { return }
+                    self.readPlayerState()
                 }
-                guard item.status == .readyToPlay else { throw LibraryError.missingSource }
-                if let saved = record.session.audioTime, saved > 0 {
-                    let restored = await player.seek(to: CMTime(seconds: min(saved, record.duration), preferredTimescale: 60000), toleranceBefore: .zero, toleranceAfter: .zero)
-                    guard generation == token, !Task.isCancelled else { return }
-                    guard restored else { throw LibraryError.missingSource }
+                player.onEnd = { [weak self] in
+                    guard let self, self.generation == token else { return }
+                    self.pause()
                 }
-                self.player = player
-                time = player.currentTime().seconds.isFinite ? max(0, player.currentTime().seconds) : 0
-                cadence = IndependentAudioSaveCadence(start: time)
-                installObservers(player: player, item: item)
-                audioReady = true
+                installAudioSessionObservers()
             }
             guard generation == token, !Task.isCancelled else { return }
             self.writer = writer; writer.opened(mode); loading = false
         } catch {
             guard generation == token, !Task.isCancelled else { return }
-            loading = false; message = mode == .reading ? "Unable to open this book." : "Unable to open this audiobook."
+            loading = false; message = mode == .reading ? "Unable to open this book." : "Unable to open this audiobook. Return to the library and import a playable MP3 or M4B."
         }
     }
     private typealias ReaderPosition = (data: Data, chapter: String?, progression: Double?)
@@ -463,34 +481,132 @@ final class IndependentUseModel: ObservableObject {
         return Task { await session.turnPage(forward: forward, in: navigator) }
     }
     func togglePlayback() {
-        guard let player else { return }
-        if player.rate != 0 { pause() }
-        else {
-            do {
-                let audio = AVAudioSession.sharedInstance()
-                try audio.setCategory(.playback); try audio.setActive(true); ownsAudioSession = true
-                player.play(); playing = true
-            } catch { message = "Unable to start audio playback." }
+        guard audioReady, closingTask == nil else { return }
+        if playIntent != nil { pause(); return }
+        guard !seeking, canSampleAudio else { return }
+        let intent = UUID()
+        playIntent = intent; startingPlayback = true
+        let acquisition = audioSession.acquire(for: intent) { [weak self] in self?.pause() }
+        if time >= duration - 0.05 { seekAudio(to: 0) }
+        Task { [weak self] in
+            let acquired = await acquisition.value
+            guard let self, self.playIntent == intent else { return }
+            guard acquired else {
+                self.pause()
+                self.message = self.activationFailure
+                return
+            }
+            if self.message == self.activationFailure || self.message == self.releaseFailure { self.message = nil }
+            self.sessionAcquired = true
+            self.startPlaybackIfReady()
         }
     }
-    func pause() {
-        player?.pause(); playing = false; saveAudio()
-    }
-    private func saveAudio() {
-        guard let player else { return }
-        let value = player.currentTime().seconds
-        guard value.isFinite, value >= 0 else { return }
-        time = min(value, duration); writer?.audioPosition(time)
-    }
-    private func installObservers(player: AVPlayer, item: AVPlayerItem) {
-        let token = generation
-        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 1, preferredTimescale: 600), queue: .main) { [weak self] time in
-            Task { @MainActor in
-                guard let self, self.generation == token, time.seconds.isFinite else { return }
-                self.time = max(0, time.seconds)
-                if self.playing && self.cadence.shouldSave(at: self.time) { self.saveAudio() }
+
+    private func startPlaybackIfReady() {
+        guard playIntent != nil, sessionAcquired, audioReady, !seeking, canSampleAudio, closingTask == nil else { return }
+        startingPlayback = false
+        if !player.playing { player.play() }
+        guard player.playing, periodicSave == nil else { return }
+        periodicSave = Task { [weak self] in
+            let clock = ContinuousClock()
+            var deadline = clock.now + .seconds(4)
+            while !Task.isCancelled {
+                do { try await clock.sleep(until: deadline) } catch { return }
+                guard let self, self.playing, !Task.isCancelled else { return }
+                if !self.seeking { self.saveAudio() }
+                deadline += .seconds(4)
+                if deadline < clock.now { deadline = clock.now + .seconds(4) }
             }
         }
+    }
+
+    func pause() {
+        let intent = playIntent
+        playIntent = nil; sessionAcquired = false; startingPlayback = false
+        periodicSave?.cancel(); periodicSave = nil
+        player.pause(); playing = false
+        if let intent, let release = audioSession.release(intent) {
+            let token = generation
+            Task { [weak self] in
+                guard !(await release.value), let self, self.generation == token, self.playIntent == nil,
+                      self.audioReady, self.closingTask == nil, self.message == nil else { return }
+                self.message = self.releaseFailure
+            }
+        }
+        if audioReady, seeking || !canSampleAudio {
+            writer?.audioPosition(time)
+        } else { saveAudio() }
+    }
+
+    private func saveAudio() {
+        guard audioReady, canSampleAudio, !seeking, let value = player.position else { return }
+        time = value; writer?.audioPosition(value)
+    }
+
+    private func readPlayerState() {
+        playing = player.playing
+        playbackRate = player.rate
+        audioChapters = player.chapters
+        loadingChapters = player.loadingChapters
+        chaptersUnavailable = player.chaptersUnavailable
+        if canSampleAudio, !seeking, let value = player.position { time = value }
+    }
+
+    private func updateRateNotice(preferred: Double) {
+        rateNotice = preferred == player.rate ? nil : "This speed is unavailable for this audiobook. Using 1×."
+    }
+
+    func setPlaybackRate(_ rate: Double) {
+        guard audioReady, closingTask == nil, AudioPlayer.rates.contains(rate) else { return }
+        playerPreferences.save(rate: rate)
+        player.setRate(rate)
+        updateRateNotice(preferred: rate)
+    }
+
+    @discardableResult func skipAudio(_ seconds: Double) -> Task<Bool, Never>? {
+        seekAudio(to: (seekTarget ?? (canSampleAudio ? player.position : nil) ?? time) + seconds)
+    }
+
+    @discardableResult func seekAudio(to seconds: Double) -> Task<Bool, Never>? {
+        guard seconds.isFinite, audioReady, closingTask == nil else { return nil }
+        let target = min(duration, max(0, seconds)), token = UUID()
+        if canSampleAudio, let baseline = player.position { time = baseline }
+        seekToken = token; seekTarget = target; seeking = true; canSampleAudio = false; seekSucceeded = false
+        let nativeSeek = player.beginSeek(to: target)
+        seekTask?.cancel()
+        let task = Task { [self] in
+            let completed = await nativeSeek.value
+            await beforeSeekDelivery?()
+            guard seekToken == token, closeDeadline.map({ ContinuousClock.now < $0 }) ?? true else { return false }
+            seeking = false; seekTarget = nil
+            guard completed, !Task.isCancelled, let value = player.position, let writer else {
+                pause()
+                message = seekFailure
+                return false
+            }
+            if message == seekFailure { message = nil }
+            canSampleAudio = true; seekSucceeded = true; time = value
+            writer.audioPosition(value)
+            startPlaybackIfReady()
+            return await writer.flush()
+        }
+        seekTask = task
+        return task
+    }
+
+    func playbackFailed() {
+        // Invalidate before any suspended seek result can overwrite the
+        // terminal recovery message or publish a requested target.
+        seekToken = UUID(); seekTask?.cancel(); seekTask = nil
+        seekSucceeded = !seeking; seeking = false; seekTarget = nil
+        canSampleAudio = false
+        pause()
+        audioReady = false
+        message = "Playback failed. Reopen the audiobook or import a playable copy."
+    }
+
+    private func installAudioSessionObservers() {
+        let token = generation
         let center = NotificationCenter.default
         notifications.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, raw == AVAudioSession.InterruptionType.began.rawValue else { return }
@@ -500,49 +616,66 @@ final class IndependentUseModel: ObservableObject {
             guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt, raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
             Task { @MainActor in guard let self, self.generation == token else { return }; self.pause() }
         })
-        notifications.append(center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in Task { @MainActor in guard let self, self.generation == token else { return }; self.pause() } })
-        itemStatus = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
-            guard item.status == .failed else { return }
-            Task { @MainActor in guard let self, self.generation == token else { return }; self.pause(); self.message = "Unable to play this audiobook." }
-        }
     }
     // Called synchronously by onDisappear, before another destination can open.
     @discardableResult func beginClose() -> Task<Bool, Never> {
         if let closingTask { return closingTask }
+        let deadline = ContinuousClock.now + .seconds(3)
+        closeDeadline = deadline
         dismissSavedSentenceFeedback()
         let key = handoffKey, token = UUID(), previous = Self.handoffs[key]?.task
         generation = UUID(); layoutRequest = UUID()
         if explicitReaderCommand == nil { readerIntent = UUID() }
         session?.beginClosing(preservingExplicitCommand: explicitReaderCommand != nil)
         pause()
-        if let observer, let player { player.removeTimeObserver(observer) }
-        observer = nil; notifications.forEach(NotificationCenter.default.removeObserver); notifications.removeAll(); itemStatus = nil
-        player?.currentItem?.cancelPendingSeeks(); player?.replaceCurrentItem(with: nil); player = nil; audioReady = false
-        if ownsAudioSession { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation); ownsAudioSession = false }
-        let task = Task { [self] in
-            let previousSucceeded = await previous?.value ?? true
-            // WebKit can stop responding while its view is disappearing. Bound
-            // the join and invalidate its callback before allowing a new open.
-            let deadline = ContinuousClock.now + .seconds(3)
-            while (session?.hasPendingUserMove == true || readerSavePending || explicitReaderCommand != nil) && ContinuousClock.now < deadline {
-                try? await Task.sleep(for: .milliseconds(50))
-            }
+        notifications.forEach(NotificationCenter.default.removeObserver); notifications.removeAll()
+        player.onChange = nil; player.onFailure = nil; player.onEnd = nil
+        // Cancel an in-progress open immediately. An accepted seek can still
+        // supply its actual result within this destination's close deadline.
+        if !seeking { player.stop() }
+        // The UI result has its own deadline. The ordered drain below stays
+        // installed until every accepted repository write has actually settled.
+        let (results, completion) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        let result = Task { var iterator = results.makeAsyncIterator(); return await iterator.next() ?? false }
+        var captured: Bool?
+        func sealCapture() -> Bool {
+            if let captured { return captured }
+            let audioComplete = !seeking && seekSucceeded
             let captureComplete = session?.hasPendingUserMove != true && !readerSavePending && explicitReaderCommand == nil && !readerCaptureFailed
+            seekToken = UUID(); seekTask?.cancel(); seekTask = nil; seeking = false; seekTarget = nil
+            player.stop(); audioReady = false
             readerIntent = UUID(); explicitReaderCommand = nil
             if let navigator { session?.detach(from: navigator) }
             session?.onUserPageTurn = nil; session?.onUserSettled = nil; session?.onUserBrowse = nil
             session?.onUserMoveUnresolved = nil
             cancelReaderSave(); pendingRestore = nil
             navigator = nil; session = nil
+            let saved = audioComplete && captureComplete
+            captured = saved
+            return saved
+        }
+        let timeout = Task {
+            do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+            _ = sealCapture()
+            completion.yield(false); completion.finish()
+        }
+        let drain = Task { [self] in
+            while (seeking || session?.hasPendingUserMove == true || readerSavePending || explicitReaderCommand != nil) && ContinuousClock.now < deadline {
+                try? await ContinuousClock().sleep(until: min(deadline, .now + .milliseconds(50)))
+            }
+            let captureComplete = sealCapture()
             let writer = self.writer; self.writer = nil
             let written = await writer?.close() ?? true
-            let succeeded = previousSucceeded && captureComplete && written
+            let previousSucceeded = await previous?.value ?? true
+            let finished = previousSucceeded && captureComplete && written && ContinuousClock.now < deadline
+            completion.yield(finished); completion.finish(); timeout.cancel()
+            let succeeded = await result.value
             if succeeded, Self.handoffs[key]?.token == token { Self.handoffs.removeValue(forKey: key) }
             return succeeded
         }
-        closingTask = task
-        Self.handoffs[key] = Handoff(repository: repository, token: token, task: task)
-        return task
+        closingTask = result
+        Self.handoffs[key] = Handoff(repository: repository, token: token, task: drain)
+        return result
     }
     func close() async { _ = await beginClose().value }
 }

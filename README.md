@@ -405,6 +405,54 @@ run. Delete only the generated library entries and explicit input copies when
 finished. The fixture generator is `Scripts/generate_reader_controls_fixture.py`;
 run it only when deliberately updating that reviewed fixture.
 
+## Generated-media player regression
+
+The player uses generated60-second `PlayerTimeline.mp3` and chaptered
+`PlayerChapters.m4b` fixtures. Native AVPlayer/decoder checks run with:
+
+```sh
+swift test --disable-automatic-resolution --jobs 2 \
+  --filter 'AudioPlayerTests|AudioDecoderTests'
+```
+
+Keep the two generated reader entries from the preceding instructions. To add
+the player M4B entry, wait for the prior import to finish before replacing only
+the task-owned input copies:
+
+```sh
+cp BookSyncTests/Fixtures/EPUB/SourceMapping2.epub \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.epub"
+cp BookSyncTests/Audio/Fixtures/PlayerChapters.m4b \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-ui-fixture.m4b"
+xcrun simctl launch --terminate-running-process "$BOOKSYNC_SIMULATOR_ID" \
+  local.booksync.BookSync --preparation-review-fixture --player-review-m4b
+```
+
+Leave preparation stopped. Run the player flow alone or all three generated-only
+UI cases using a new result path:
+
+```sh
+xcodebuild -quiet -jobs 2 test -configuration Debug \
+  -project BookSync.xcodeproj -scheme BookSyncSwipeTests \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -disableAutomaticPackageResolution -parallel-testing-enabled NO \
+  -resultBundlePath LocalReports/PlayerControlsTests.xcresult \
+  -only-testing:BookSyncUITests/PlayerControlsUITests \
+  -only-testing:BookSyncUITests/ReaderControlsUITests \
+  -only-testing:BookSyncUITests/IndependentReaderSwipeTests \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+The player flow checks native MP3/M4B transport, actual timeline drag,±15-second
+skips, rate/reopen retention, metadata chapters and full/compact presentation.
+It exports generated screenshots, including large text and an explicit DEBUG
+Listen-only dark override; it changes no device-wide appearance settings. Use
+only these generated entries for screenshot automation. Record their IDs/hashes
+and remove only owned entries/input copies when finished. The generator is
+`Scripts/generate_player_fixtures.py`; the fixture README records provenance.
+
 ## Physical-device check
 
 The simplest route is Xcode Run on the connected phone using your signing team.

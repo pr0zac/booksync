@@ -25,7 +25,9 @@ passes short-public-sample device checks, including termination/resume and live
 progress. T08 library/details and basic independent Read/Listen now pass native,
 simulator, physical-device and owner checks. T09 reader controls now pass exact
 source/layout, native-menu, physical-device and owner checks, including visible
-confirmation after explicit sentence selection. Next: T10 standalone audio player.
+confirmation after explicit sentence selection. T10 standalone foreground playback
+now passes native/simulator, physical-device and owner checks. Next: T11 shared
+reading/listening authority and compact player in Reader.
 T06A current-file compatibility
 passes native/simulator checks and source-matched phone Files import.
 This changes development ordering,
@@ -1478,16 +1480,37 @@ the parked Python controller investigation is required by this sequence.
     review. T10/T11/T12 and full alignment-accuracy acceptance remain separate.
     [Verification report](docs/reports/t09-reader.md).
 
-- [ ] **T10 — Build the standalone audio player**
+- [x] **T10 — Build the standalone audio player**
   - Depends on: T03, T05, T06. Covers: R04; part of A07.
   - Planned files: `BookSync/Audio/AudioPlayer.swift`,
     `BookSync/Features/Player/`, `BookSyncTests/Audio/`.
-  - [ ] Implement playback state, seek completion ordering, skips, rate presets,
+  - [x] Implement playback state, seek completion ordering, skips, rate presets,
     chapters when present, original-media time reporting, and position persistence.
-  - [ ] Provide compact and full player views; handle corrupt/missing media without
+  - [x] Provide compact and full player views; handle corrupt/missing media without
     marking the pair's transcription or alignment valid.
   - Acceptance: MP3 without chapters and M4B with chapters play, seek, retain speed,
     and restore independent position; speed changes do not alter source timestamps.
+  - Verification: [standalone-player plan](docs/plans/2026-11-17-audio-player.md)
+    delivers timeline/±15s, exact rate presets, native metadata chapters and
+    compact/full Listen with one progress writer. App-wide speed preference and
+    monotonic four-second saves retain original-media time. T11 composes compact
+    in Reader under shared authority. Independent full/fix reviews pass, including
+    ordered asynchronous audio-session transitions, superseded seeks, terminal
+    failure and bounded close with retained write drains. Native16 functions/22
+    invocations, simulator hosted52/72 (one optional legacy skip),3 real UI flows
+    and signing pass. A device-only handoff-test setup omitted real reader
+    restoration; generated diagnostics reproduce stale-page rejection. Its
+    test-only correction preserves the guard and all original assertions, passes
+    independent review, and passes simulator14/20 plus iPhone14/20 and8/8 focused
+    repetitions. Phone player/reader24/31 also pass:38 distinct functions/51
+    invocations across the final focused device suites,0 failures/skips/warnings.
+    Device is iPhone15 Pro/iOS27.2.1 build24B156. Owner confirms Genefather audible
+    transport, rate, compact/full and paused-time/speed reopening. Same3 phone
+    entries remain; only3 owned simulator pairs and4 verified inputs are removed.
+    Startup taps, background/remote/headphone behavior and alignment accuracy are
+    not established by these checks. Final exact evidence/status review gates the
+    single T10 commit; integration details are retained with local verification.
+    [Report](docs/reports/t10-player.md).
 
 ## Milestone 3 — Synchronize and highlight
 
@@ -1498,6 +1521,8 @@ the parked Python controller investigation is required by this sequence.
     positions, mapped sentence, retained exact audio time, and pending read target.
   - [ ] Connect read-to-listen seeks and listen-to-read navigation/pause with feedback
     suppression. Ignore stale completions and preserve backward movement.
+  - [ ] Compose T10's compact transport alongside Reader using the same active
+    book session/player/writer, without creating a competing independent owner.
   - [ ] Persist the session atomically; save periodic playback within five seconds
     and immediately at completed seeks, pauses, mode switches, and lifecycle events.
   - [ ] Reconcile pre-preparation independent positions through an explicit first

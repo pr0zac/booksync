@@ -391,3 +391,13 @@ status proposal is independently reviewed before the single detailed T09 commit
 and clean local fast-forward. Git history supplies the actual commit; no push is
 authorized or claimed. Production player controls, synchronization/highlighting
 and the full unaccepted alignment route remain separate tasks.
+
+## Later close-deadline evidence clarification (T10 review)
+
+T09's3s tests bound pending renderer/settlement work with normally writable
+storage. T10 review identifies that awaiting an already completed native action's
+writer drain or prior handoff can exceed that deadline when the repository is
+busy. The earlier3s wording must not be read as proof of an end-to-end bound under
+blocked persistence. T09's recorded behavior/tests/owner acceptance remain as
+measured. T10 corrects the bounded close-result/ordered-drain distinction and
+adds delayed-persistence tests; see [T10 report](t10-player.md).

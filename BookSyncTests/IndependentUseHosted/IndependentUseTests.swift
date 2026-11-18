@@ -148,16 +148,6 @@ private final class IndependentFixtureToken {}
         #expect(saved.job == record.job)
     }
 
-    @Test func periodicCadenceUsesCallbackTimelineNotLaterPersistedSample() {
-        var cadence = IndependentAudioSaveCadence(start: 0)
-        let first = cadence.shouldSave(at: 4)
-        let second = cadence.shouldSave(at: 5)
-        let delayedPlayerSample = 5.01
-        #expect(delayedPlayerSample > 5)
-        let third = cadence.shouldSave(at: 10)
-        #expect(!first); #expect(second); #expect(third)
-    }
-
     @Test func actualPageTurnSavesRawLocatorAndDisplayMetadata() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -475,16 +465,19 @@ private final class IndependentFixtureToken {}
         let prior = scene.windows.first(where: \.isKeyWindow), window = UIWindow(windowScene: scene)
         window.rootViewController = navigator; window.makeKeyAndVisible()
         defer { window.isHidden = true; prior?.makeKeyAndVisible(); gate.release(nil) }
-        for _ in 0..<100 {
-            if await navigator.firstVisibleElementLocator() != nil { break }
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        reader.page(true)
+        // IndependentUseView restores the mounted navigator before a settled
+        // reading session. A locator can exist before Readium positions its
+        // initial spread; this handoff needs a genuinely stationary start.
+        await reader.restore()
+        try #require(reader.message == nil)
+        _ = try #require(await navigator.firstVisibleElementLocator())
+        let turn = try #require(reader.page(true))
+        try #require(await turn.value)
         for _ in 0..<100 {
             if gate.entered { break }
             try await Task.sleep(for: .milliseconds(100))
         }
-        #expect(gate.entered)
+        try #require(gate.entered)
         let closing = reader.beginClose()
         let listener = IndependentUseModel(id: record.id, mode: .listening, repository: repository)
         let opening = Task { await listener.open() }
@@ -497,7 +490,8 @@ private final class IndependentFixtureToken {}
         await other.close()
         #expect(listener.loading)
         gate.release(anchor)
-        _ = await closing.value; await opening.value; await cancelledOpening.value
+        #expect(await closing.value)
+        await opening.value; await cancelledOpening.value
         #expect(cancelled.navigator == nil)
         #expect(listener.audioReady)
         #expect(abs(listener.time - 1.5) < 0.1)

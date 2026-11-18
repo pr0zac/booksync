@@ -122,7 +122,7 @@ struct LibraryView: View {
         if (CommandLine.arguments.contains("--import-review-fixture") || CommandLine.arguments.contains("--preparation-review-fixture")),
            let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
             return (documents.appendingPathComponent("booksync-ui-fixture.epub"),
-                    documents.appendingPathComponent("booksync-ui-fixture.mp3"))
+                    documents.appendingPathComponent(CommandLine.arguments.contains("--player-review-m4b") ? "booksync-ui-fixture.m4b" : "booksync-ui-fixture.mp3"))
         }
         #endif
         return nil
