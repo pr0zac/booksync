@@ -44,10 +44,20 @@ struct LibraryView: View {
     @State private var adding = false
     @State private var selectedID: UUID?
     @State private var reviewBook: LibraryRecord?
+    #if DEBUG
+    @State private var loadingProgressReview = CommandLine.arguments.contains("--progress-review-fixture")
+    #endif
+    private var openingLibrary: Bool {
+        #if DEBUG
+        model.loading || loadingProgressReview
+        #else
+        model.loading
+        #endif
+    }
     var body: some View {
         NavigationStack {
             Group {
-                if model.loading { ProgressView("Opening library") }
+                if openingLibrary { ProgressView("Opening library") }
                 else if model.books.isEmpty {
                     ContentUnavailableView {
                         Label("No books yet", systemImage: "book")
@@ -92,8 +102,12 @@ struct LibraryView: View {
                 if CommandLine.arguments.contains("--progress-review-fixture"), let repository = model.repository,
                    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                     do {
+                        let scenario: ProgressReviewFixture.Scenario
+                        if CommandLine.arguments.contains("--progress-review-low-confidence") { scenario = .lowConfidence }
+                        else if CommandLine.arguments.contains("--progress-review-mismatch") { scenario = .mismatch }
+                        else { scenario = .switching }
                         _ = try await ProgressReviewFixture.seed(book: documents.appendingPathComponent("booksync-switch.epub"),
-                            audio: documents.appendingPathComponent("booksync-switch.mp3"), in: repository)
+                            audio: documents.appendingPathComponent("booksync-switch.mp3"), in: repository, scenario: scenario)
                         await model.refresh()
                     } catch { model.error = "The generated switching fixture could not be opened." }
                 } else if CommandLine.arguments.contains("--preparation-review-fixture"), let fixture, let repository = model.repository {
@@ -106,6 +120,7 @@ struct LibraryView: View {
                         await model.refresh(); reviewBook = record
                     } catch { model.error = "The generated review fixture could not be opened." }
                 } else if fixture != nil, model.repository != nil { adding = true }
+                loadingProgressReview = false
                 #endif
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(2))

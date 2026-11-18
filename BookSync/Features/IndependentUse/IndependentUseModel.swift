@@ -37,7 +37,7 @@ final class IndependentUseModel: ObservableObject {
             else { reconcileNarration() }
         }
     }
-    @Published var unavailableSwitch: IndependentUseMode?
+    @Published var unavailableSwitch: UnavailableSwitch?
     @Published var pendingListen = false
     @Published var switchingReader = false {
         didSet { if switchingReader != oldValue { reconcileNarration() } }
@@ -48,13 +48,15 @@ final class IndependentUseModel: ObservableObject {
     var readerMounted = false
     private let narrationFollower = NarrationFollower()
     private var readerSceneActive = true
-    private var refreshingReaderLayout = false
+    private(set) var refreshingReaderLayout = false
     private var returnToNarrationTask: Task<Void, Never>?
     private var savedReaderUnresolvable = false
     var queuedPage: UUID?
     private var opening = false
     var entered = false
     var writingFailed = false
+    private(set) var failedSwitchIntent: UUID?
+    var recoveryReadBaseline: (intent: UUID, session: SessionSnapshot)?
     private let repository: LibraryRepository
     private let captureSentence: (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String?
     var writer: IndependentSessionWriter?
@@ -71,7 +73,7 @@ final class IndependentUseModel: ObservableObject {
     var explicitReaderCommand: UUID?
     @Published private(set) var savedSentenceFeedback: UUID?
     private var feedbackExpiry: Task<Void, Never>?
-    private var layoutRequest = UUID()
+    private(set) var layoutRequest = UUID()
     var rawContentsAnchor: Link?
     var savedRawLocator: Locator?
     private var lastLayoutError: String?
@@ -143,6 +145,7 @@ final class IndependentUseModel: ObservableObject {
                 guard let self, self.generation == token else { return }
                 self.writingFailed = true
                 if self.coordinator != nil {
+                    self.failedSwitchIntent = self.switchIntent
                     self.invalidateSwitch()
                     self.stopTransport()
                     self.reconcileNarration()
@@ -266,22 +269,26 @@ final class IndependentUseModel: ObservableObject {
 
     private typealias ReaderPosition = (data: Data, chapter: String?, progression: Double?)
 
-    private func saveRawPosition(_ locator: Locator, anchor: String? = nil) -> ReaderPosition? {
+    func chapterTitle(for resource: String) -> String? {
+        func title(in links: [Link]) -> String? {
+            for link in links {
+                if link.href.split(separator: "#", maxSplits: 1).first.map(String.init) == resource,
+                   let title = link.title, !title.isEmpty, title.utf8.count <= 512 { return title }
+                if let nested = title(in: link.children) { return nested }
+            }
+            return nil
+        }
+        return session.flatMap { title(in: $0.publication.manifest.tableOfContents) }
+    }
+
+    private func saveRawPosition(_ locator: Locator, anchor: String? = nil, chapterTitle: String? = nil) -> ReaderPosition? {
         guard let string = try? locator.jsonString(), let data = string.data(using: .utf8) else { return nil }
         // The precise element locator deliberately has no chapter or total
         // progression. Read display metadata from Readium's current location,
         // only when it describes the same publication resource.
         let current = navigator?.currentLocation.flatMap { $0.href.string == locator.href.string ? $0 : nil }
         let progression = current?.locations.totalProgression.flatMap { $0.isFinite && (0...1).contains($0) ? $0 : nil }
-        func title(in links: [Link]) -> String? {
-            for link in links {
-                if link.href.split(separator: "#", maxSplits: 1).first.map(String.init) == locator.href.string,
-                   let title = link.title, !title.isEmpty { return title }
-                if let nested = title(in: link.children) { return nested }
-            }
-            return nil
-        }
-        let foundTitle = current?.title ?? session.map { title(in: $0.publication.manifest.tableOfContents) } ?? nil
+        let foundTitle = chapterTitle ?? current?.title ?? self.chapterTitle(for: locator.href.string)
         let chapter = foundTitle.flatMap { !$0.isEmpty && $0.utf8.count <= 512 ? $0 : nil }
         guard data.count <= 262_144 else { message = "Unable to save this reading position."; return nil }
         storeReaderPosition(data, chapter: chapter, progression: progression, anchor: anchor)
@@ -290,28 +297,43 @@ final class IndependentUseModel: ObservableObject {
         return (data, chapter, progression)
     }
 
-    func storeMappedRead(_ anchor: String, at time: Double, locator: Locator?, href: String) {
-        coordinator?.handle(.read(pausedTime: time))
-        reconcileNarration()
-        readerCaptureFailed = false
-        savedReaderUnresolvable = false
-        readerAnchor = anchor
-        rawContentsAnchor = nil
+    func storeVerifiedRead(_ anchor: String, retaining time: Double?, locator: Locator?, href: String,
+                           recovering intent: UUID? = nil, ownsReader: () -> Bool = { true }) async -> Bool {
+        guard var state = coordinator, let writer else { return false }
+        state.handle(time.map { .read(pausedTime: $0) } ?? .readerSelection(anchor))
         let resource = AnyURL(string: href)
         let matchingLocator = locator.flatMap { $0.href == resource ? $0 : nil }
         let data = matchingLocator.flatMap { try? $0.jsonString() }.map { Data($0.utf8) }
             .flatMap { $0.count <= 262_144 ? $0 : nil }
-        savedRawLocator = data == nil ? nil : matchingLocator
         let location = data == nil ? nil : navigator?.currentLocation.flatMap { $0.href == resource ? $0 : nil }
         let chapter = location?.title.flatMap { !$0.isEmpty && $0.utf8.count <= 512 ? $0 : nil }
         let progression = location?.locations.totalProgression.flatMap { (0...1).contains($0) ? $0 : nil }
-        guard let coordinator else { return }
-        writer?.enqueue {
-            coordinator.write(to: &$0)
+        func apply() {
+            coordinator = state
+            reconcileNarration()
+            readerCaptureFailed = false
+            savedReaderUnresolvable = false
+            readerAnchor = anchor
+            rawContentsAnchor = nil
+            savedRawLocator = data == nil ? nil : matchingLocator
+        }
+        if let intent { recoveryReadBaseline = (intent, writer.session) }
+        else { apply() }
+        defer {
+            if let intent, recoveryReadBaseline?.intent == intent { recoveryReadBaseline = nil }
+        }
+        writer.enqueue {
+            state.write(to: &$0)
             $0.readerLocator = data
             $0.readerChapter = chapter
             $0.readerProgression = progression
         }
+        guard await writer.flush() else { return false }
+        if intent != nil {
+            guard ownsReader() else { return false }
+            apply()
+        }
+        return true
     }
 
     private func save(_ locator: Locator? = nil, chapter: (target: PublicationSession.ChapterTarget, link: Link)? = nil) {
@@ -329,7 +351,7 @@ final class IndependentUseModel: ObservableObject {
             if chapter == nil && locator == nil { persistProgress() }
         }
         // Explicit page controls already have the locator, so persist it immediately.
-        let knownPosition = (chapter?.target.locator ?? locator).flatMap { saveRawPosition($0) }
+        let knownPosition = (chapter?.target.locator ?? locator).flatMap { saveRawPosition($0, chapterTitle: chapter?.link.title) }
         if let chapter {
             guard knownPosition != nil else { readerCaptureFailed = true; return }
             rawContentsAnchor = chapter.link
@@ -436,6 +458,7 @@ final class IndependentUseModel: ObservableObject {
     func refreshReaderLayout(preferences requested: ReaderPreferences? = nil) async {
         guard let session, let navigator, closingTask == nil else { return }
         dismissSavedSentenceFeedback()
+        unavailableSwitch = nil
         let layout = UUID(), user = readerIntent
         layoutRequest = layout
         refreshingReaderLayout = true
@@ -451,7 +474,7 @@ final class IndependentUseModel: ObservableObject {
         }
         func failure(_ text: String) { lastLayoutError = text; message = text }
         let deadline = ContinuousClock.now + .seconds(3)
-        while hasPendingReaderMove {
+        while hasPendingReaderMove || recoveryReadBaseline != nil {
             guard current() else { return }
             guard ContinuousClock.now < deadline else { failure("Unable to change layout while saving this page."); return }
             try? await Task.sleep(for: .milliseconds(40))
@@ -679,6 +702,16 @@ final class IndependentUseModel: ObservableObject {
 
     var hasPendingReaderMove: Bool {
         queuedPage != nil || explicitReaderCommand != nil || session?.hasPendingUserMove == true || readerSavePending
+    }
+
+    func waitForNarrationSettlement() async -> Bool {
+        await narrationFollower.waitForNavigationSettlement()
+    }
+
+    func isCurrentAlignment(_ generation: UUID) async -> Bool {
+        guard let writer, await writer.flush(), let record = try? await repository.load(id) else { return false }
+        return ProgressCoordinator.eligible(record) && record.map?.generation == generation &&
+            record.session.eventRevision == writer.session.eventRevision
     }
 
     func returnToNarration() {

@@ -1,5 +1,6 @@
 #if DEBUG
 import BookSyncAlignment
+import BookSyncCore
 import BookSyncStorage
 import Combine
 import ReadiumNavigator
@@ -12,13 +13,14 @@ import WebKit
 private final class ProgressBundleToken {}
 
 @Suite(.serialized) @MainActor struct ProgressCoordinatorTests {
-    private func seedFixture(in repository: LibraryRepository) async throws -> LibraryRecord {
+    private func seedFixture(in repository: LibraryRepository, scenario: ProgressReviewFixture.Scenario = .switching) async throws -> LibraryRecord {
         let bundle = Bundle(for: ProgressBundleToken.self)
         return try await ProgressReviewFixture.seed(book: #require(bundle.url(forResource: "ReaderControls", withExtension: "epub")),
-            audio: #require(bundle.url(forResource: "PlayerTimeline", withExtension: "mp3")), in: repository)
+            audio: #require(bundle.url(forResource: "PlayerTimeline", withExtension: "mp3")), in: repository, scenario: scenario)
     }
 
     private func withReader(
+        scenario: ProgressReviewFixture.Scenario = .switching,
         beforeOpen: (LibraryRepository, LibraryRecord) async throws -> Void = { _, _ in },
         capture: @escaping (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String? = {
             await $0.firstFullyVisibleSentence(in: $1, at: $2)
@@ -27,7 +29,7 @@ private final class ProgressBundleToken {}
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let repository = try LibraryRepository(root: root)
-        let record = try await seedFixture(in: repository)
+        let record = try await seedFixture(in: repository, scenario: scenario)
         try await beforeOpen(repository, record)
         let model = IndependentUseModel(id: record.id, mode: .reading, repository: repository, experimental: true, captureSentence: capture)
         await model.open()
@@ -463,16 +465,21 @@ private final class ProgressBundleToken {}
 
     @Test func gapOffersIndependentPositionWithoutReplacingLastTrusted() async throws {
         try await withReader { model, repository, record in
-            await model.adopt(.listening)
+            await model.adopt(.reading)
             #expect(model.coordinator?.progress.authority == .reading)
             await model.requestListen(expand: true).value
             model.pause()
             #expect(await model.seekAudio(to: 29.5)?.value == true)
             await model.requestRead().value
-            #expect(model.unavailableSwitch == .reading && !model.playing)
+            let choice = try #require(model.unavailableSwitch)
+            #expect(choice.target == .reading && !model.playing)
+            #expect(choice.nearby?.time == 32)
+            #expect(choice.context.contains("Current listening position at 0:30."))
+            #expect(choice.context.contains("Saved reading position in River Walk."))
+            #expect(choice.context.contains("Last matched reading passage in River Walk at 0:08."))
             let gap = try await repository.load(record.id).session
             #expect(gap.canonicalSentence == nil && gap.lastTrustedSentence != nil && gap.audioTime == 29.5)
-            model.useIndependentPosition(.reading)
+            model.useIndependentPosition(choice)
             #expect(await model.writer?.flush() == true)
             let independent = try await repository.load(record.id).session
             #expect(independent.synchronization == nil && independent.audioTime == 29.5)
@@ -706,8 +713,9 @@ private final class ProgressBundleToken {}
             await model.adopt(.reading)
             #expect(await model.seekAudio(to: 29.5)?.value == true)
             await model.requestRead().value
-            try #require(model.unavailableSwitch == .reading)
-            model.unavailableSwitch = nil
+            let choice = try #require(model.unavailableSwitch)
+            #expect(choice.target == .reading)
+            model.dismissUnavailableSwitch(choice)
             model.togglePlayback()
             for _ in 0..<100 where !model.playing { try await Task.sleep(for: .milliseconds(20)) }
             #expect(model.playing && model.unavailableSwitch == nil)
@@ -758,6 +766,8 @@ private final class ProgressBundleToken {}
             await model.adopt(.reading)
             await model.requestListen(expand: true).value
             #expect(model.coordinator?.progress.mappedSentence == nil && !model.playing)
+            let choice = try #require(model.unavailableSwitch)
+            #expect(choice.target == .listening && choice.position == nil && choice.nearby == nil)
             #expect(await model.writer?.flush() == true)
             let saved = try await repository.load(record.id).session
             #expect(saved.sourceAnchor == "orphan-reading-anchor" && saved.audioTime == 39)
@@ -778,20 +788,316 @@ private final class ProgressBundleToken {}
         }
     }
 
-    @Test func firstGapAdoptionRecordsVisitAndBothRawPositions() async throws {
+    @Test(arguments: [false, true]) func firstGapAdoptionSeparatesSavedPositionFromBookOpening(hasSavedReader: Bool) async throws {
         try await withReader(beforeOpen: { repository, record in
             var saved = record.session
             saved.audioTime = 29.5
+            if !hasSavedReader { saved.sourceAnchor = nil }
             saved.eventRevision += 1
             _ = try await repository.updateSession(record.id, session: saved, expectedEventRevision: record.session.eventRevision)
         }) { model, repository, record in
             await model.adopt(.listening)
-            try #require(model.unavailableSwitch == .reading)
+            let choice = try #require(model.unavailableSwitch)
+            #expect(choice.target == .reading && choice.hasSavedPosition == hasSavedReader)
+            #expect(choice.context.contains { $0.hasPrefix("Saved reading position") } == hasSavedReader)
             #expect(await model.writer?.flush() == true)
             let saved = try await repository.load(record.id).session
             #expect(saved.lastUsedAt != nil && saved.mode == "listening")
-            #expect(saved.sourceAnchor == record.session.sourceAnchor && saved.audioTime == 29.5)
+            #expect(saved.sourceAnchor == (hasSavedReader ? record.session.sourceAnchor : nil) && saved.audioTime == 29.5)
             #expect(saved.canonicalSentence == nil && saved.synchronization?.mapGeneration == record.map?.generation)
+        }
+    }
+
+    @Test(arguments: [2.0, 29.5]) func confirmedAudioGapRequiresAnExplicitNearbyRead(time: Double) async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator)
+            try #require(await model.seekAudio(to: time)?.value == true)
+            #expect(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            let expectedTime = time < 8 ? 8.0 : 32.0
+            #expect(choice.position == .audio(time) && choice.nearby?.time == expectedTime)
+            let before = try await repository.load(record.id).session
+            #expect(before.canonicalSentence == nil && before.sourceAnchor == record.session.sourceAnchor && before.audioTime == time)
+            model.dismissUnavailableSwitch(choice)
+            #expect(model.useMatchedPassage(choice) == nil)
+            #expect(model.player.position == time && !model.playing)
+            await model.requestRead().value
+            let confirmed = try #require(model.unavailableSwitch)
+            await model.useMatchedPassage(confirmed)?.value
+            let opened = try await repository.load(record.id).session
+            #expect(opened.mode == "reading" && opened.canonicalSentence == confirmed.nearby?.sentence)
+            #expect(opened.sourceAnchor == opened.canonicalSentence && opened.resumeTime == expectedTime)
+            #expect(opened.audioTime == time && model.player.position == time && !model.playing)
+            #expect(reader.currentLocation?.href.string.hasSuffix(time < 8 ? "one.xhtml" : "two.xhtml") == true)
+            #expect(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+        }
+    }
+
+    @Test func lowConfidenceReadUsesNativeSeekOnlyAfterAnExplicitChoice() async throws {
+        try await withReader(scenario: .lowConfidence) { model, repository, record in
+            await model.adopt(.reading)
+            let choice = try #require(model.unavailableSwitch)
+            #expect(choice.target == .listening && choice.nearby?.time == 8)
+            #expect(choice.context.contains("Saved listening position at 0:39."))
+            #expect(model.player.position == 39 && !model.playing)
+            var delivery: CheckedContinuation<Void, Never>?
+            model.beforeSeekDelivery = { await withCheckedContinuation { delivery = $0 } }
+            defer { model.beforeSeekDelivery = nil; delivery?.resume() }
+            let switching = try #require(model.useMatchedPassage(choice))
+            try #require(try await waitForReaderState { delivery != nil })
+            let seeking = try await repository.load(record.id).session
+            #expect(!model.playing && model.seeking && model.time == 39)
+            #expect(seeking.audioTime == 39 && seeking.sourceAnchor == record.session.sourceAnchor)
+            let gate = try #require(delivery)
+            delivery = nil
+            gate.resume()
+            await switching.value
+            #expect(try await waitForReaderState { model.playing })
+            let opened = try await repository.load(record.id).session
+            #expect(opened.mode == "listening" && opened.audioTime == 8)
+            #expect(opened.synchronization?.pendingSeekTarget == nil && opened.sourceAnchor == record.session.sourceAnchor)
+        }
+    }
+
+    @Test func nearbyMatchesRespectTimeAndSourceDistance() async throws {
+        try await withReader { model, _, _ in
+            let state = try #require(model.coordinator)
+            let source = try #require(model.session).sentences
+            let index = try BookAnchorIndex(sentences: source.map(AlignmentSentence.init))
+            let first = try #require(state.map.sentences.first)
+            let second = try #require(state.map.sentences.last)
+            let gapped = try AlignmentMap(provenance: state.map.provenance, index: index, sentences: [first, second], spans: [
+                AudioSentenceSpan(sentenceID: first.sentenceID, range: try AudioTimeRange(start: 8, end: 10)),
+                AudioSentenceSpan(sentenceID: second.sentenceID, range: try AudioTimeRange(start: 32, end: 40)),
+            ])
+            let sparse = try AlignmentMap(provenance: state.map.provenance, index: index, sentences: [first], spans: [gapped.spans[0]])
+            let tied = try ProgressCoordinator(map: gapped, generation: UUID(), saved: .init(mode: "reading"))
+            let bounded = try ProgressCoordinator(map: sparse, generation: UUID(), saved: .init(mode: "reading"))
+            #expect(tied.nearbyPassage(at: .audio(20), in: source)?.time == 32)
+            #expect(bounded.nearbyPassage(at: .audio(38), in: source)?.time == 8)
+            #expect(bounded.nearbyPassage(at: .audio(38.1), in: source) == nil)
+            #expect(tied.nearbyPassage(at: .reading(source[5].id), in: source)?.time == 8)
+            #expect(tied.nearbyPassage(at: .reading(source[6].id), in: source) == nil)
+            let lastBeforeHome = try #require(source.firstIndex { $0.id == second.sentenceID }) - 1
+            #expect(tied.nearbyPassage(at: .reading(source[lastBeforeHome].id), in: source) == nil)
+        }
+    }
+
+    @Test(arguments: [false, true]) func unmatchedReadingOpensSavedAudioOrItsBeginningIndependently(hasSavedAudio: Bool) async throws {
+        try await withReader(scenario: .lowConfidence, beforeOpen: { repository, record in
+            if !hasSavedAudio {
+                var saved = record.session
+                saved.audioTime = nil
+                saved.eventRevision += 1
+                _ = try await repository.updateSession(record.id, session: saved, expectedEventRevision: record.session.eventRevision)
+            }
+        }) { model, repository, record in
+            await model.adopt(.reading)
+            let choice = try #require(model.unavailableSwitch)
+            #expect(choice.hasSavedPosition == hasSavedAudio)
+            #expect(choice.context.contains { $0.hasPrefix("Saved listening position") } == hasSavedAudio)
+            model.useIndependentPosition(choice)
+            #expect(await model.writer?.flush() == true)
+            let opened = try await repository.load(record.id).session
+            #expect(opened.mode == "listening" && opened.synchronization == nil)
+            #expect(opened.audioTime == (hasSavedAudio ? 39 : nil))
+            #expect(opened.sourceAnchor == record.session.sourceAnchor && model.player.position == (hasSavedAudio ? 39 : 0) && !model.playing)
+        }
+    }
+
+    @Test func reflowWhileFlushingAnEarlierWriteDisarmsRecoveryBeforeAnySeek() async throws {
+        try await withReader(scenario: .lowConfidence) { model, repository, record in
+            await model.adopt(.reading)
+            let choice = try #require(model.unavailableSwitch)
+            var writing: CheckedContinuation<Void, Never>?
+            model.beforeNextSessionWrite { await withCheckedContinuation { writing = $0 } }
+            defer { writing?.resume() }
+            model.persistProgress()
+            try #require(try await waitForReaderState { writing != nil })
+            let pending = try #require(model.useMatchedPassage(choice))
+            await model.refreshReaderLayout()
+            let gate = try #require(writing)
+            writing = nil
+            gate.resume()
+            await pending.value
+            let saved = try await repository.load(record.id).session
+            #expect(saved.sourceAnchor == record.session.sourceAnchor && saved.mode == "reading" && saved.audioTime == 39)
+            #expect(saved.synchronization?.pendingSeekTarget == nil)
+            #expect(model.player.position == 39 && !model.playing && !model.seeking && !model.pendingListen)
+        }
+    }
+
+    @Test(arguments: [false, true]) func staleGapChoiceCannotUseAReplacedMap(afterNativeMove: Bool) async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator)
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            let state = try #require(model.coordinator)
+            let source = try #require(model.session).sentences
+            let index = try BookAnchorIndex(sentences: source.map(AlignmentSentence.init))
+            let current = try await repository.load(record.id)
+            let bytes = try state.map.encoded()
+            let startingResource = try #require(reader.currentLocation?.href.string)
+            #expect(startingResource.hasSuffix("one.xhtml"))
+            var movedToCandidate = false
+            var changedGeneration: UUID?
+            if afterNativeMove {
+                model.mappedReadLocator = { navigator in
+                    movedToCandidate = navigator.currentLocation?.href.string.hasSuffix("two.xhtml") == true
+                    let changed = try? await repository.publishMap(bytes, id: record.id, expected: state.map.provenance,
+                        index: index, terminalJob: current.job)
+                    changedGeneration = changed?.map?.generation
+                    return nil
+                }
+            } else {
+                let changed = try await repository.publishMap(bytes, id: record.id, expected: state.map.provenance,
+                    index: index, terminalJob: current.job)
+                changedGeneration = changed.map?.generation
+            }
+            await model.useMatchedPassage(choice)?.value
+            let generation = try #require(changedGeneration)
+            #expect(generation != choice.generation && movedToCandidate == afterNativeMove)
+            if afterNativeMove {
+                #expect(model.unavailableSwitch?.nearby == nil)
+                #expect(try await waitForReaderState { reader.currentLocation?.href.string == startingResource })
+            }
+            let after = try await repository.load(record.id).session
+            #expect(after == current.session)
+            #expect(model.player.position == 29.5 && !model.playing && model.coordinator?.progress.authority == .listening)
+        }
+    }
+
+    @Test func recoveryReadRemainsProvisionalUntilItsWriterAcceptsTheMap() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            let reader = try #require(model.navigator)
+            let state = try #require(model.coordinator)
+            let source = try #require(model.session).sentences
+            let index = try BookAnchorIndex(sentences: source.map(AlignmentSentence.init))
+            let current = try await repository.load(record.id)
+            let bytes = try state.map.encoded()
+            let previousAnchor = model.readerAnchor
+            let previousLocation = reader.currentLocation?.href
+            var waiting: CheckedContinuation<Void, Never>?
+            defer { waiting?.resume() }
+            model.beforeNextSessionWrite { await withCheckedContinuation { waiting = $0 } }
+            let recovery = try #require(model.useMatchedPassage(choice))
+            try #require(try await waitForReaderState { waiting != nil })
+            #expect(reader.currentLocation?.href.string.hasSuffix("two.xhtml") == true)
+            #expect(model.coordinator?.progress.authority == .listening && model.readerAnchor == previousAnchor)
+            _ = try await repository.publishMap(bytes, id: record.id, expected: state.map.provenance,
+                index: index, terminalJob: current.job)
+            let gate = try #require(waiting)
+            waiting = nil
+            gate.resume()
+            await recovery.value
+            #expect(try await waitForReaderState { reader.currentLocation?.href == previousLocation })
+            #expect(model.coordinator?.progress.authority == .listening && model.readerAnchor == previousAnchor)
+            #expect(model.player.position == 29.5 && !model.playing)
+            #expect(try await repository.load(record.id).session == current.session)
+        }
+    }
+
+    @Test func reflowDuringReadRecoveryRestoresTheEarlierViewport() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            let reader = try #require(model.navigator)
+            let saved = try await repository.load(record.id).session
+            let previousLocation = reader.currentLocation?.href
+            var locating: CheckedContinuation<Void, Never>?
+            defer { locating?.resume() }
+            model.mappedReadLocator = { navigator in
+                await withCheckedContinuation { locating = $0 }
+                return await navigator.firstVisibleElementLocator()
+            }
+            let recovery = try #require(model.useMatchedPassage(choice))
+            try #require(try await waitForReaderState { locating != nil })
+            #expect(reader.currentLocation?.href.string.hasSuffix("two.xhtml") == true)
+            await model.refreshReaderLayout()
+            let gate = try #require(locating)
+            locating = nil
+            gate.resume()
+            await recovery.value
+            #expect(try await waitForReaderState { reader.currentLocation?.href == previousLocation })
+            #expect(model.coordinator?.progress.authority == .listening && model.player.position == 29.5 && !model.playing)
+            #expect(try await repository.load(record.id).session == saved)
+        }
+    }
+
+    @Test func reflowJoinsAnAcceptedReadRecoveryBeforeTakingItsAnchor() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            let initial = model.readerPreferences
+            var changed = initial
+            changed.fontScale = initial.fontScale == 1.2 ? 1 : 1.2
+            var writing: CheckedContinuation<Void, Never>?
+            defer { writing?.resume(); ReaderPreferencesStore().save(initial) }
+            model.beforeNextSessionWrite { await withCheckedContinuation { writing = $0 } }
+            let recovery = try #require(model.useMatchedPassage(choice))
+            try #require(try await waitForReaderState { writing != nil })
+            let reflow = Task { await model.setReaderPreferences(changed) }
+            try #require(try await waitForReaderState { model.refreshingReaderLayout })
+            // Allow the native layout request to begin while the writer stays held.
+            try await Task.sleep(for: .milliseconds(250))
+            #expect(model.readerPreferences == initial && model.coordinator?.progress.authority == .listening)
+            let gate = try #require(writing)
+            writing = nil
+            gate.resume()
+            await recovery.value
+            await reflow.value
+            let saved = try await repository.load(record.id).session
+            #expect(model.readerPreferences == changed && model.coordinator?.progress.authority == .reading)
+            #expect(saved.sourceAnchor == choice.nearby?.sentence && saved.audioTime == 29.5)
+            #expect(model.navigator?.currentLocation?.href.string.hasSuffix("two.xhtml") == true)
+        }
+    }
+
+    @Test func aNewerExplicitReaderPositionSurvivesTransportDuringRecoveryWrite() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            let reader = try #require(model.navigator)
+            let chosenText = "At last the river was still."
+            let chosen = try #require(model.session?.sentences.first { $0.originalText == chosenText })
+            var writing: CheckedContinuation<Void, Never>?
+            defer { writing?.resume() }
+            model.beforeNextSessionWrite { await withCheckedContinuation { writing = $0 } }
+            let recovery = try #require(model.useMatchedPassage(choice))
+            try #require(try await waitForReaderState { writing != nil })
+            let select = """
+            (() => { const n = document.querySelector('p').firstChild;
+              const r = document.createRange(); r.selectNodeContents(n);
+              const s = getSelection(); s.removeAllRanges(); s.addRange(r); return s.toString(); })()
+            """
+            try #require(try await reader.evaluateJavaScript(select).get() as? String == chosenText)
+            let selecting = model.continueFromSelection()
+            try #require(try await waitForReaderState { model.readerAnchor == chosen.id })
+            let chosenLocator = try #require(model.writer?.session.readerLocator)
+            let newest = try #require(model.seekAudio(to: 10))
+            let gate = try #require(writing)
+            writing = nil
+            gate.resume()
+            await recovery.value
+            await selecting.value
+            try #require(await newest.value)
+            let saved = try await repository.load(record.id).session
+            #expect(saved.mode == "listening" && saved.audioTime == 10)
+            #expect(saved.sourceAnchor == chosen.id && saved.readerLocator == chosenLocator)
         }
     }
 

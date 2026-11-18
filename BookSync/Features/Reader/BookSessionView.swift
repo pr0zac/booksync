@@ -76,11 +76,23 @@ struct BookSessionView: View {
         }
         .onChange(of: model.unavailableSwitch) { _, target in showGapChoice = target != nil }
         .alert("Synchronization is unavailable at this position.", isPresented: $showGapChoice,
-               presenting: model.unavailableSwitch) { target in
-            Button("Stay here", role: .cancel) { model.unavailableSwitch = nil }
-            Button(target == .reading ? "Open saved reading position independently" : "Open saved listening position independently") {
-                model.useIndependentPosition(target)
+               presenting: model.unavailableSwitch) { request in
+            Button(request.target == .reading ? "Stay in listening mode" : "Stay in reading mode", role: .cancel) {
+                model.dismissUnavailableSwitch(request)
             }
+            let independentLabel = switch (request.target, request.hasSavedPosition) {
+            case (.reading, true): "Open saved reading position independently"
+            case (.listening, true): "Open saved listening position independently"
+            case (.reading, false): "Open beginning of book independently"
+            case (.listening, false): "Open beginning of audiobook independently"
+            }
+            Button(independentLabel) { model.useIndependentPosition(request) }
+            if let nearby = request.nearby {
+                let action = request.target == .reading ? "Read" : "Listen to"
+                Button("\(action) matched passage at \(formatAudioTime(nearby.time))") { model.useMatchedPassage(request) }
+            }
+        } message: { request in
+            if !request.context.isEmpty { Text(request.context.joined(separator: "\n")) }
         }
     }
 }

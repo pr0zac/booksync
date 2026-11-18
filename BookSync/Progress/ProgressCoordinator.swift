@@ -3,6 +3,16 @@ import BookSyncPublication
 import BookSyncStorage
 import Foundation
 
+enum RecoveryPosition: Equatable {
+    case audio(Double)
+    case reading(String)
+}
+
+struct RecoveryPassage: Equatable {
+    let sentence: String
+    let time: Double
+}
+
 /// The selected, validated generation and its pure progress state for this book owner.
 struct ProgressCoordinator {
     let map: AlignmentMap
@@ -69,6 +79,40 @@ struct ProgressCoordinator {
         let effects = progress.handle(event)
         if event == .readerUnresolved || progress.readerSentence != nil { unresolvedRawAnchor = nil }
         return effects
+    }
+
+    func nearbyPassage(at position: RecoveryPosition, in source: [IndexedSentence]) -> RecoveryPassage? {
+        switch position {
+        case .audio(let time):
+            guard time.isFinite, (0...map.provenance.audioDuration).contains(time), map.sentence(at: time) == nil else { return nil }
+            // Validated sentence starts are strictly increasing. Find the next
+            // start, then compare it with its immediate predecessor.
+            let timings = map.sentences
+            var lower = 0, upper = timings.count
+            while lower < upper {
+                let middle = (lower + upper) / 2
+                if timings[middle].start < time { lower = middle + 1 } else { upper = middle }
+            }
+            let next = lower < timings.count ? timings[lower] : nil
+            let previous = lower > 0 ? timings[lower - 1] : nil
+            let nextDistance = next.map { $0.start - time } ?? .infinity
+            let previousDistance = previous.map { time - $0.start } ?? .infinity
+            guard min(nextDistance, previousDistance) <= 30,
+                  let timing = nextDistance <= previousDistance ? next : previous else { return nil }
+            return RecoveryPassage(sentence: timing.sentenceID, time: timing.start)
+        case .reading(let anchor):
+            guard map.time(for: anchor) == nil, let index = source.firstIndex(where: { $0.id == anchor }) else { return nil }
+            let resource = source[index].href
+            for offset in 1...5 {
+                for neighbor in [index + offset, index - offset] where source.indices.contains(neighbor) {
+                    let sentence = source[neighbor]
+                    if sentence.href == resource, let time = map.time(for: sentence.id) {
+                        return RecoveryPassage(sentence: sentence.id, time: time)
+                    }
+                }
+            }
+            return nil
+        }
     }
 
     func write(to session: inout SessionSnapshot) {

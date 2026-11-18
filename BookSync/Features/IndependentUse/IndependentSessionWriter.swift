@@ -7,7 +7,7 @@ import Foundation
 final class IndependentSessionWriter {
     private let id: UUID
     private let repository: LibraryRepository
-    private var session: SessionSnapshot
+    private(set) var session: SessionSnapshot
     private var tail: Task<Bool, Never>?
     private var accepting = true
     var onFailure: (() -> Void)?

@@ -1561,15 +1561,20 @@ the parked Python controller investigation is required by this sequence.
   - Acceptance: device playback/seek/rate changes highlight the correct sentence;
     manual browsing leaves audio authoritative and never creates a seek loop.
 
-- [ ] **T13 — Implement gap handling and alignment recovery UI**
+- [x] **T13 — Implement gap handling and alignment recovery UI**
   - Depends on: T07, T11, T12. Covers: R05, R06, R07; A06.
-  - Planned files: `BookSync/Features/AlignmentStatus/`,
-    `BookSyncTests/Progress/UnmappedPositionTests.swift`.
-  - [ ] Present readyWithGaps and needsAttention with specific next actions and
+  - Implementation: existing Book Details, Preparation, and shared Reader/Player
+    controls. Hosted and SwiftUI tests extend the existing progress suites.
+  - Evidence: [T13 alignment recovery](docs/reports/t13-alignment-recovery.md). The
+    simulator covered explicit gap actions in both directions, edition guidance,
+    raw position preservation, and rejected stale navigation. The final correction
+    passed four targeted native cases and a fresh SwiftUI switching pass. Independent
+    review verified the exact code and tests. The iPhone build signed successfully.
+  - [x] Present readyWithGaps and needsAttention with specific next actions and
     separate raw versus last trusted counterpart locations.
-  - [ ] At an unmapped switch, offer staying in mode, clearly labeled independent
+  - [x] At an unmapped switch, offer staying in mode, clearly labeled independent
     position, or an explicitly chosen trusted passage; never silently choose one.
-  - [ ] Expose retry preparation and source-file guidance for broadly mismatched
+  - [x] Expose retry preparation and source-file guidance for broadly mismatched
     pairs. Do not add a manual alignment editor or assume every gap is an error.
   - Acceptance: intro, omission, wrong-book, and low-confidence fixtures preserve
     actual progress and cannot trigger a silent distant seek or false highlight.

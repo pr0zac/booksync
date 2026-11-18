@@ -151,13 +151,17 @@ struct PreparationView: View {
                 if book.job.status == "preparing" {
                     Button("Pause") { Task { await model.pause(); await refreshDisplayedBook() } }
                     Button("Cancel preparation", role: .destructive) { Task { await model.cancel(book.id); await refreshDisplayedBook() } }
+                } else if book.job.status == "needsAttention" {
+                    Text("If both files are from the same unabridged edition, you can retry preparation from the beginning. Your saved positions are kept.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Retry preparation") { Task { await model.startOver(book.id); await refreshDisplayedBook() } }
                 } else {
                     Button(book.job.status == "notPrepared" || book.job.status == "cancelled" ? "Start preparation" : "Resume preparation") { Task { await model.start(book.id); await refreshDisplayedBook() } }
                     if book.job.errorCode == "assetsMissing" { Button("Download English speech assets") { Task { await model.download() } } }
                     if ["paused", "interrupted", "failed"].contains(book.job.status) {
                         Button("Cancel preparation", role: .destructive) { Task { await model.cancel(book.id); await refreshDisplayedBook() } }
                     }
-                    if ["paused", "interrupted", "failed", "ready", "readyWithGaps", "needsAttention"].contains(book.job.status), book.job.checkpointIdentity != nil {
+                    if ["paused", "interrupted", "failed", "ready", "readyWithGaps"].contains(book.job.status), book.job.checkpointIdentity != nil {
                         Button("Start over") { Task { await model.startOver(book.id); await refreshDisplayedBook() } }
                         Text("This prepares the book again while keeping your existing alignment and progress.").font(.footnote).foregroundStyle(.secondary)
                     }

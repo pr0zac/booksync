@@ -2,11 +2,26 @@ import BookSyncAlignment
 import BookSyncStorage
 import Foundation
 import ReadiumNavigator
+import ReadiumShared
+
+struct UnavailableSwitch: Equatable {
+    let target: IndependentUseMode
+    let intent: UUID
+    let generation: UUID
+    let revision: UInt64
+    let readerIntent: UUID
+    let layout: UUID
+    let position: RecoveryPosition?
+    let nearby: RecoveryPassage?
+    let hasSavedPosition: Bool
+    let context: [String]
+}
 
 extension IndependentUseModel {
     func invalidateSwitch() {
         if switchingReader && session?.hasPendingUserMove == false { session?.cancelNavigation() }
         switchIntent = UUID()
+        unavailableSwitch = nil
         pendingListen = false
         switchingReader = false
     }
@@ -23,7 +38,16 @@ extension IndependentUseModel {
 
     func persistProgress() {
         guard let coordinator, coordinator.adopted else { return }
-        writer?.enqueue { coordinator.write(to: &$0) }
+        writer?.enqueue {
+            // A newer transport update uses the last accepted reader metadata
+            // while a recovery location is waiting to be written.
+            if let baseline = recoveryReadBaseline?.session {
+                $0.readerLocator = baseline.readerLocator
+                $0.readerChapter = baseline.readerChapter
+                $0.readerProgression = baseline.readerProgression
+            }
+            coordinator.write(to: &$0)
+        }
     }
 
     func storeReaderPosition(_ data: Data, chapter: String?, progression: Double?, anchor: String?) {
@@ -41,6 +65,7 @@ extension IndependentUseModel {
             reconcileNarration()
         }
         guard let coordinator else { return }
+        recoveryReadBaseline = nil
         writer?.enqueue {
             $0.readerLocator = data
             $0.readerChapter = chapter
@@ -55,7 +80,7 @@ extension IndependentUseModel {
 
     private func waitForReader(_ intent: UUID, joinMoves: Bool) async -> Bool {
         let deadline = ContinuousClock.now + .seconds(5)
-        while !readerMounted || (joinMoves && hasPendingReaderMove) {
+        while !readerMounted || refreshingReaderLayout || (joinMoves && hasPendingReaderMove) {
             guard current(intent), ContinuousClock.now < deadline else { return false }
             try? await Task.sleep(for: .milliseconds(35))
         }
@@ -106,7 +131,7 @@ extension IndependentUseModel {
         }
         guard await writer.flush(), current(intent) else { return }
         if adopted.progress.mappedSentence == nil {
-            unavailableSwitch = choice == .reading ? .listening : .reading
+            showUnavailableSwitch(to: choice == .reading ? .listening : .reading, allowNearby: true)
         } else if shouldApplyDetailsEntry { await applyDetailsEntry() }
     }
 
@@ -120,13 +145,13 @@ extension IndependentUseModel {
             let resumingAudio = coordinator?.progress.authority == .listening
             if !resumingAudio {
                 guard await waitForReader(intent, joinMoves: true) else {
-                    if current(intent) { unavailableSwitch = .listening }
+                    if current(intent) { showUnavailableSwitch(to: .listening) }
                     return
                 }
             }
             guard current(intent), var state = coordinator, let writer else { return }
             if state.progress.authority == .reading && (readerCaptureFailed || state.progress.snapshot.resumeTime == nil) {
-                unavailableSwitch = .listening
+                showUnavailableSwitch(to: .listening, allowNearby: !readerCaptureFailed)
                 return
             }
             // Playback can resume in an unmapped audio gap. At the end, replay
@@ -135,7 +160,7 @@ extension IndependentUseModel {
                 confirmedTime.map { $0 >= duration - 0.05 } == true
             let effects = state.handle(replay ? .audioSeek(time: 0, resumePlaying: true) : .listen)
             coordinator = state
-            guard !effects.contains(.unavailable) else { unavailableSwitch = .listening; return }
+            guard !effects.contains(.unavailable) else { showUnavailableSwitch(to: .listening); return }
             persistProgress()
             guard await writer.flush(), current(intent) else { return }
             if expand { fullPlayer = true }
@@ -168,33 +193,180 @@ extension IndependentUseModel {
             guard !seeking, seekSucceeded, canSampleAudio, let actual = player.position else {
                 // Disarm an outstanding completion while keeping the last confirmed time.
                 if let actual = confirmedTime { coordinator?.handle(.pause(actualTime: actual)); persistProgress() }
-                unavailableSwitch = .reading
+                showUnavailableSwitch(to: .reading)
                 return
             }
             coordinator?.handle(.pause(actualTime: actual))
             persistProgress()
             guard await writer?.flush() == true, current(intent) else { return }
-            guard let target = coordinator?.map.sentence(at: actual),
-                  await waitForReader(intent, joinMoves: true), let navigator, let session else {
-                if current(intent) { unavailableSwitch = .reading }
+            guard let target = coordinator?.map.sentence(at: actual) else {
+                showUnavailableSwitch(to: .reading, allowNearby: true)
                 return
             }
-            guard let revision = coordinator?.progress.revision,
-                  let href = session.sentences.first(where: { $0.id == target })?.href else { return }
-            // Let the mounted reader use its final compact-transport layout before verifying the source.
-            fullPlayer = false
-            do {
-                try await session.restoreReaderAnchor(target, in: navigator, origin: .programmatic, whileCurrent: {
-                    self.current(intent) && self.coordinator?.progress.revision == revision
-                })
-                guard current(intent), coordinator?.progress.revision == revision else { return }
+            guard await waitForReader(intent, joinMoves: true), let revision = coordinator?.progress.revision else {
+                if current(intent) { showUnavailableSwitch(to: .reading) }
+                return
+            }
+            let opened = await openVerifiedReader(target, retaining: actual, intent: intent) {
+                self.current(intent) && self.coordinator?.progress.revision == revision
+            }
+            if !opened && current(intent) { showUnavailableSwitch(to: .reading) }
+        }
+    }
+
+    private func openVerifiedReader(_ anchor: String, retaining time: Double?, intent: UUID,
+                                    recovery: UnavailableSwitch? = nil, whileCurrent: @escaping () -> Bool) async -> Bool {
+        guard let navigator, let session, let href = session.sentences.first(where: { $0.id == anchor })?.href,
+              whileCurrent() else { return false }
+        let previousFullPlayer = fullPlayer
+        let previousLocation = recovery == nil ? nil : navigator.currentLocation
+        fullPlayer = false
+        var opened = false
+        func ownsRecoveryReader() -> Bool {
+            guard let recovery else { return false }
+            return closingTask == nil && !Task.isCancelled && readerIntent == recovery.readerIntent &&
+                (switchIntent == intent || failedSwitchIntent == intent) &&
+                coordinator?.generation == recovery.generation && coordinator?.progress.revision == recovery.revision
+        }
+        defer {
+            if !opened && (current(intent) || ownsRecoveryReader()) { fullPlayer = previousFullPlayer }
+        }
+        var alignmentCurrent = true
+        do {
+            // Verify the exact source after the compact reader layout is in place.
+            try await session.restoreReaderAnchor(anchor, in: navigator, origin: .programmatic, whileCurrent: whileCurrent)
+            if whileCurrent() {
                 let locator = await mappedReadLocator(navigator)
-                guard current(intent), coordinator?.progress.revision == revision else { return }
-                storeMappedRead(target, at: actual, locator: locator, href: href)
-                guard await writer?.flush() == true, current(intent) else { return }
-                fullPlayer = false
-            } catch {
-                if current(intent) { unavailableSwitch = .reading }
+                if let recovery, whileCurrent() { alignmentCurrent = await isCurrentAlignment(recovery.generation) }
+                if alignmentCurrent && whileCurrent() {
+                    opened = await storeVerifiedRead(anchor, retaining: time, locator: locator, href: href,
+                        recovering: recovery.map { _ in intent }, ownsReader: ownsRecoveryReader)
+                    if opened { return true }
+                }
+            }
+        } catch {
+            // A native failure may still have moved the viewport before returning.
+        }
+        if let previousLocation {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while refreshingReaderLayout && ownsRecoveryReader() && ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(35))
+            }
+            if !refreshingReaderLayout && ownsRecoveryReader() { _ = await navigator.go(to: previousLocation, options: .none) }
+        }
+        if !alignmentCurrent && whileCurrent() { showUnavailableSwitch(to: .reading, includeLastMatch: false) }
+        return false
+    }
+
+    private func recoveryPosition(for target: IndependentUseMode, state: ProgressCoordinator) -> RecoveryPosition? {
+        switch (target, state.progress.authority) {
+        case (.reading, .listening):
+            guard audioReady, !seeking, seekSucceeded, canSampleAudio,
+                  let actual = player.position, state.progress.audioTime == actual else { return nil }
+            return .audio(actual)
+        case (.listening, .reading):
+            guard !readerCaptureFailed, let anchor = readerAnchor, state.progress.readerSentence == anchor else { return nil }
+            return .reading(anchor)
+        default:
+            return nil
+        }
+    }
+
+    private func showUnavailableSwitch(to target: IndependentUseMode, allowNearby: Bool = false, includeLastMatch: Bool = true) {
+        guard let state = coordinator, state.adopted, let session else { return }
+        let position = recoveryPosition(for: target, state: state)
+        let nearby = allowNearby && !refreshingReaderLayout && !seeking && seekSucceeded && canSampleAudio &&
+            state.progress.snapshot.pendingSeekTarget == nil ? position.flatMap { state.nearbyPassage(at: $0, in: session.sentences) } : nil
+        func chapter(for anchor: String?) -> String? {
+            guard let anchor, let source = session.sentences.first(where: { $0.id == anchor }) else { return nil }
+            return chapterTitle(for: source.href)
+        }
+        func matchLocation(_ anchor: String, at time: Double) -> String {
+            let elapsed = formatAudioTime(time)
+            return chapter(for: anchor).map { "in \($0) at \(elapsed)" } ?? "at \(elapsed)"
+        }
+        let snapshot = state.progress.snapshot
+        let saved = writer?.session
+        let savedChapter = saved?.readerChapter ?? chapter(for: snapshot.readerSentence)
+        let hasSavedPosition: Bool
+        var context: [String] = []
+        switch target {
+        case .reading:
+            hasSavedPosition = (readerAnchor != nil && readerAnchor == saved?.sourceAnchor) ||
+                (saved?.readerLocator != nil && (savedRawLocator != nil || rawContentsAnchor != nil))
+            if case .audio(let actual) = position { context.append("Current listening position at \(formatAudioTime(actual)).") }
+            if hasSavedPosition, let savedChapter { context.append("Saved reading position in \(savedChapter).") }
+        case .listening:
+            hasSavedPosition = saved?.audioTime != nil
+            if case .reading = position, let savedChapter { context.append("Current reading position in \(savedChapter).") }
+            if let time = saved?.audioTime { context.append("Saved listening position at \(formatAudioTime(time)).") }
+        }
+        if includeLastMatch, let trusted = snapshot.lastTrustedSentence, let time = state.map.time(for: trusted) {
+            if target == .reading { context.append("Last matched reading passage \(matchLocation(trusted, at: time)).") }
+            else { context.append("Last matched listening position at \(formatAudioTime(time)).") }
+        }
+        if let nearby { context.append("Nearby match \(matchLocation(nearby.sentence, at: nearby.time)).") }
+        unavailableSwitch = UnavailableSwitch(target: target, intent: switchIntent, generation: state.generation, revision: state.progress.revision,
+            readerIntent: readerIntent, layout: layoutRequest, position: position, nearby: nearby,
+            hasSavedPosition: hasSavedPosition, context: context)
+    }
+
+    func dismissUnavailableSwitch(_ request: UnavailableSwitch) {
+        if unavailableSwitch == request { unavailableSwitch = nil }
+    }
+
+    private func isCurrent(_ request: UnavailableSwitch, intent: UUID) -> Bool {
+        current(intent) && readerIntent == request.readerIntent && layoutRequest == request.layout &&
+            coordinator?.generation == request.generation && coordinator?.progress.revision == request.revision
+    }
+
+    @discardableResult func useMatchedPassage(_ request: UnavailableSwitch) -> Task<Void, Never>? {
+        guard unavailableSwitch == request, isCurrent(request, intent: request.intent),
+              let passage = request.nearby, let position = request.position else { return nil }
+        invalidateSwitch()
+        let intent = switchIntent
+        switchingReader = request.target == .reading
+        pendingListen = request.target == .listening
+        return Task { [self] in
+            defer {
+                if current(intent) { switchingReader = false; pendingListen = false }
+            }
+            if request.target == .reading {
+                guard await waitForReader(intent, joinMoves: true), await waitForNarrationSettlement() else {
+                    if isCurrent(request, intent: intent) { showUnavailableSwitch(to: .reading) }
+                    return
+                }
+            }
+            guard await isCurrentAlignment(request.generation) else {
+                if isCurrent(request, intent: intent) {
+                    message = "The saved position or alignment changed. Reopen this book to try synchronization again."
+                }
+                return
+            }
+            guard isCurrent(request, intent: intent), let state = coordinator, let session,
+                  recoveryPosition(for: request.target, state: state) == position,
+                  state.nearbyPassage(at: position, in: session.sentences) == passage,
+                  !seeking, seekSucceeded, canSampleAudio else { return }
+            switch request.target {
+            case .reading:
+                let opened = await openVerifiedReader(passage.sentence, retaining: nil, intent: intent, recovery: request) {
+                    guard self.isCurrent(request, intent: intent), let state = self.coordinator else { return false }
+                    return self.recoveryPosition(for: .reading, state: state) == position
+                }
+                if !opened && unavailableSwitch == nil && isCurrent(request, intent: intent) { showUnavailableSwitch(to: .reading) }
+            case .listening:
+                guard let actual = confirmedTime else { return }
+                var seekingState = state
+                seekingState.adoptListening(actual)
+                guard case let .seek(target, revision) = seekingState.handle(.audioSeek(time: passage.time, resumePlaying: true)).first else { return }
+                coordinator = seekingState
+                // Revalidation above joins existing writes. Arm and dispatch this seek together,
+                // then use native confirmation and the ordered writer before playback.
+                persistProgress()
+                guard current(intent) else { return }
+                fullPlayer = true
+                stopTransport()
+                _ = await beginNativeSeek(to: target, revision: revision).value
             }
         }
     }
@@ -217,15 +389,15 @@ extension IndependentUseModel {
         return beginNativeSeek(to: time, revision: revision)
     }
 
-    func useIndependentPosition(_ target: IndependentUseMode) {
-        guard unavailableSwitch == target, !writingFailed else { return }
+    func useIndependentPosition(_ request: UnavailableSwitch) {
+        guard unavailableSwitch == request, isCurrent(request, intent: request.intent) else { return }
+        let target = request.target
         invalidateSwitch()
         stopTransport()
         session?.cancelNavigation()
         let intent = switchIntent
         coordinator = nil
         reconcileNarration()
-        unavailableSwitch = nil
         independentMode = target
         writer?.opened(target)
         fullPlayer = target == .listening
@@ -235,11 +407,11 @@ extension IndependentUseModel {
             @MainActor func stillCurrent() -> Bool { current(intent) && readerIntent == user }
             guard stillCurrent() else { return }
             do {
-                if let readerAnchor {
+                if request.hasSavedPosition, let readerAnchor, readerAnchor == writer?.session.sourceAnchor {
                     try await session.restoreReaderAnchor(readerAnchor, in: navigator, origin: .restoration, whileCurrent: stillCurrent)
-                } else if let rawContentsAnchor {
+                } else if request.hasSavedPosition, let rawContentsAnchor {
                     try await session.openChapter(rawContentsAnchor, in: navigator)
-                } else if let savedRawLocator, savedRawLocator.locations.fragments.isEmpty {
+                } else if request.hasSavedPosition, let savedRawLocator, savedRawLocator.locations.fragments.isEmpty {
                     guard await navigator.go(to: savedRawLocator, options: .none) else { throw PublicationSessionError.unknownSentence }
                 } else if let opening = session.publication.readingOrder.first {
                     try await session.openChapter(opening, in: navigator)

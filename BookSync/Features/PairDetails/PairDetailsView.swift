@@ -62,7 +62,14 @@ struct PairDetailsView: View {
                     }
                     Section("Preparation") {
                         LabeledContent("Status", value: library.needsAttention(id) ? "Needs attention" : preparationStatus(book.job.status))
-                        LabeledContent("Experimental timing", value: library.needsAttention(id) ? "Unavailable — needs attention" : timingStatus(book))
+                        LabeledContent("Synchronization", value: library.needsAttention(id) ? "Needs attention" : timingStatus(book))
+                        if book.job.status == "readyWithGaps" && !library.needsAttention(id) {
+                            Text("Reading and listening sync where passages match. In a gap, you can keep your place or open the other format at its saved position.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        } else if book.job.status == "needsAttention" {
+                            Text("BookSync found no reliable matches. Check that the EPUB and unabridged audiobook contain the same text. If you chose a different edition, add a pair with the matching files.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
                         NavigationLink("Preparation and retry") { PreparationView(book: book, model: preparation) { await library.refresh() } }
                     }
                     Section("Saved positions") {
