@@ -10,6 +10,18 @@ public struct SourceFile: Codable, Equatable, Sendable {
     public let sha256: String
     public init(byteCount: Int64, sha256: String) { self.byteCount = byteCount; self.sha256 = sha256 }
 }
+/// The adopted map and reducer order for the positions saved by the session.
+public struct SynchronizationMetadata: Codable, Equatable, Sendable {
+    public let mapGeneration: UUID
+    public let revision: UInt64
+    public let pendingSeekTarget: Double?
+
+    public init(mapGeneration: UUID, revision: UInt64, pendingSeekTarget: Double? = nil) {
+        self.mapGeneration = mapGeneration
+        self.revision = revision
+        self.pendingSeekTarget = pendingSeekTarget
+    }
+}
 public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var mode: String
     public var readerLocator: Data?
@@ -22,8 +34,10 @@ public struct SessionSnapshot: Codable, Equatable, Sendable {
     public var readerChapter: String?
     public var readerProgression: Double?
     public var eventRevision: UInt64
-    public init(mode: String, readerLocator: Data? = nil, sourceAnchor: String? = nil, audioTime: Double? = nil, canonicalSentence: String? = nil, lastTrustedSentence: String? = nil, resumeTime: Double? = nil, eventRevision: UInt64 = 0) {
+    public var synchronization: SynchronizationMetadata?
+    public init(mode: String, readerLocator: Data? = nil, sourceAnchor: String? = nil, audioTime: Double? = nil, canonicalSentence: String? = nil, lastTrustedSentence: String? = nil, resumeTime: Double? = nil, eventRevision: UInt64 = 0, synchronization: SynchronizationMetadata? = nil) {
         self.mode = mode; self.readerLocator = readerLocator; self.sourceAnchor = sourceAnchor; self.audioTime = audioTime; self.canonicalSentence = canonicalSentence; self.lastTrustedSentence = lastTrustedSentence; self.resumeTime = resumeTime; self.eventRevision = eventRevision
+        self.synchronization = synchronization
     }
 }
 public struct JobSnapshot: Codable, Equatable, Sendable {

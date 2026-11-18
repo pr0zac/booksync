@@ -1514,18 +1514,31 @@ the parked Python controller investigation is required by this sequence.
 
 ## Milestone 3 — Synchronize and highlight
 
-- [ ] **T11 — Implement the progress authority coordinator**
+- [x] **T11 — Implement the progress authority coordinator**
+  - Verified one shared reader, player, and writer with explicit first-position
+    adoption, exact resume, chapter and page switching, and independent gap choices.
+    Mac progress and storage checks pass 53 functions across 63 cases. The signed
+    iPhone 15 Pro on iOS 27.2.1 passes 15 functions across 18 invocations, and the
+    final generated switching UI case passes on the simulator. The owner confirms
+    the Alice matched-time switch and resume around 0:33. Generated device and UI
+    tests cover new reading navigation and reopening. The same three phone entries
+    remain by folder fingerprint. Four generated simulator books and six owned
+    fixture copies were verified and removed. Scoped independent reviews resolved
+    material findings. Final exact review gates the commit. Live following and
+    alignment accuracy remain separate.
+    [Plan](docs/plans/2026-11-17-progress-coordinator.md) ·
+    [Report](docs/reports/t11-progress-coordinator.md).
   - Depends on: T04, T05, T09, T10. Covers: R06, R08; A03, A04, A08.
   - Planned files: `BookSync/Progress/`, `BookSyncTests/Progress/`.
-  - [ ] Implement an event reducer with explicit authority/origin/revision, raw
+  - [x] Implement an event reducer with explicit authority/origin/revision, raw
     positions, mapped sentence, retained exact audio time, and pending read target.
-  - [ ] Connect read-to-listen seeks and listen-to-read navigation/pause with feedback
+  - [x] Connect read-to-listen seeks and listen-to-read navigation/pause with feedback
     suppression. Ignore stale completions and preserve backward movement.
-  - [ ] Compose T10's compact transport alongside Reader using the same active
+  - [x] Compose T10's compact transport alongside Reader using the same active
     book session/player/writer, without creating a competing independent owner.
-  - [ ] Persist the session atomically; save periodic playback within five seconds
+  - [x] Persist the session atomically; save periodic playback within five seconds
     and immediately at completed seeks, pauses, mode switches, and lifecycle events.
-  - [ ] Reconcile pre-preparation independent positions through an explicit first
+  - [x] Reconcile pre-preparation independent positions through an explicit first
     synchronized-position choice after the map becomes available.
   - Acceptance: deterministic event-sequence tests cover every SPEC R06 table row,
     rapid switching, stale events, replay/backtracking, restart, and typography

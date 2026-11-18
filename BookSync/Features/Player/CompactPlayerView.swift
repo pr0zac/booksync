@@ -29,8 +29,8 @@ struct PlayerTransport: View {
         HStack(spacing: 24) {
             Button { model.skipAudio(-15) } label: { Label("Back 15 seconds", systemImage: "gobackward.15") }
             Button { model.togglePlayback() } label: {
-                Label(model.playing || model.startingPlayback ? "Pause" : "Play", systemImage: model.playing || model.startingPlayback ? "pause.fill" : "play.fill")
-            }.disabled(model.seeking && !model.playing && !model.startingPlayback)
+                Label(model.playing || model.startingPlayback || model.pendingListen ? "Pause" : "Play", systemImage: model.playing || model.startingPlayback || model.pendingListen ? "pause.fill" : "play.fill")
+            }.disabled(model.seeking && !model.playing && !model.startingPlayback && !model.pendingListen)
             Button { model.skipAudio(15) } label: { Label("Forward 15 seconds", systemImage: "goforward.15") }
         }
         .labelStyle(.iconOnly).font(.title2)

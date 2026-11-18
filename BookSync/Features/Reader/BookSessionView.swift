@@ -1,0 +1,78 @@
+import BookSyncStorage
+import SwiftUI
+
+struct BookSessionView: View {
+    @StateObject private var model: IndependentUseModel
+    @State private var showGapChoice = false
+    @State private var independentCompact = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(bookID: UUID, mode: IndependentUseMode, repository: LibraryRepository) {
+        _model = StateObject(wrappedValue: IndependentUseModel(id: bookID, mode: mode, repository: repository, experimental: true))
+    }
+
+    private var canUseBook: Bool { !model.loading && model.writer != nil }
+    private var canUseReader: Bool { canUseBook && !model.fullPlayer && model.coordinator?.adopted != false }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if model.loading { ProgressView("Opening…") }
+            if let message = model.message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+            if canUseBook && model.coordinator != nil { Text("Experimental synchronization").font(.caption).foregroundStyle(.secondary) }
+            if canUseBook && model.coordinator?.adopted == true {
+                if model.coordinator?.progress.authority == .reading {
+                    Button("Listen") { model.requestListen(expand: true) }
+                } else {
+                    Button("Read") { model.requestRead() }
+                }
+            }
+            ZStack {
+                if model.navigator != nil {
+                    ReaderContentView(model: model, showControls: canUseReader)
+                        .opacity(canUseBook && !model.fullPlayer ? 1 : 0)
+                        .allowsHitTesting(canUseReader)
+                        .accessibilityHidden(!canUseReader)
+                }
+                if canUseBook && model.fullPlayer && model.audioReady && model.coordinator?.adopted != false {
+                    if model.independentMode == .listening && independentCompact {
+                        CompactPlayerView(model: model) { independentCompact = false }
+                    } else {
+                        FullPlayerView(model: model) {
+                            if model.independentMode == .listening { independentCompact = true }
+                            else { model.fullPlayer = false }
+                        }
+                    }
+                }
+                if canUseBook && model.coordinator?.adopted == false {
+                    VStack(spacing: 16) {
+                        Text("Where would you like to start?").font(.headline)
+                        Text("Choose the saved reading or listening position for synchronized use.")
+                        Button("Use reading position") { Task { await model.adopt(.reading) } }
+                        Button("Use listening position") { Task { await model.adopt(.listening) } }
+                    }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }
+            if canUseBook && !model.fullPlayer && model.coordinator?.adopted == true {
+                CompactPlayerView(model: model) { model.fullPlayer = true }
+            }
+            if model.switchingReader { ProgressView("Opening the corresponding passage…") }
+        }
+        .navigationTitle(model.fullPlayer ? "Listen" : "Read")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            if scenePhase != .active { model.pause() }
+            await model.open()
+            await model.enterFromDetails()
+        }
+        .onDisappear { model.beginClose() }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { model.pause() } }
+        .onChange(of: model.unavailableSwitch) { _, target in showGapChoice = target != nil }
+        .alert("Synchronization is unavailable at this position.", isPresented: $showGapChoice,
+               presenting: model.unavailableSwitch) { target in
+            Button("Stay here", role: .cancel) { model.unavailableSwitch = nil }
+            Button(target == .reading ? "Open saved reading position independently" : "Open saved listening position independently") {
+                model.useIndependentPosition(target)
+            }
+        }
+    }
+}

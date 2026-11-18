@@ -453,6 +453,94 @@ only these generated entries for screenshot automation. Record their IDs/hashes
 and remove only owned entries/input copies when finished. The generator is
 `Scripts/generate_player_fixtures.py`; the fixture README records provenance.
 
+## Shared progress and storage regression
+
+Run the platform-independent synchronization state and local-storage cases with:
+
+```sh
+swift test --disable-automatic-resolution --jobs 2 \
+  --filter 'SyncProgress|LibraryRepository'
+```
+
+These cover exact paused-time restoration, pending-seek recovery, explicit
+position adoption, gaps, revision ordering and current-map session writes.
+They are Mac checks; native reader/player switches and iOS file protection need
+separate simulator/device verification. T11 integration evidence is tracked in
+[the progress report](docs/reports/t11-progress-coordinator.md).
+
+## Generated shared-session regression
+
+Keep the three independent generated entries staged above. Add the distinct
+prepared switching fixture through the explicit DEBUG route:
+
+```sh
+cp BookSyncTests/Fixtures/EPUB/ReaderControls.epub \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-switch.epub"
+cp BookSyncTests/Audio/Fixtures/PlayerTimeline.mp3 \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/booksync-switch.mp3"
+xcrun simctl launch --terminate-running-process "$BOOKSYNC_SIMULATOR_ID" \
+  local.booksync.BookSync --progress-review-fixture
+```
+
+This route accepts the known generated file lengths/SHA-256 values and creates
+**BookSync Switch Test** with synthetic River Walk8–26s and Homecoming32–53s
+spans. It does not transcribe. The tones and artificial map test controller
+behavior; they are not alignment-accuracy evidence. Other three entries remain
+Not prepared. Record all generated IDs/source hashes before testing.
+
+The real public-Alice reader regression additionally uses the189249-byte EPUB
+from the existing public-sample verification. Its SHA-256 is
+`4f81245d31380ac1d6eafb9a321e3691369bc70985736ae4bccf849a4f784036`.
+With `BOOKSYNC_PUBLIC_ALICE_EPUB` pointing to that verified local fixture:
+
+```sh
+shasum -a 256 "$BOOKSYNC_PUBLIC_ALICE_EPUB"
+cp "$BOOKSYNC_PUBLIC_ALICE_EPUB" \
+  "$BOOKSYNC_TEST_CONTAINER/Documents/BookSync-public-alice-diagnostic.epub"
+```
+
+The older mapped-public benchmark is a separate opt-in. Missing sample input
+must be recorded as a skip, not a passed real-publication check. Run the hosted
+shared session and affected reader/player cases with a fresh result path:
+
+```sh
+xcodebuild -quiet -jobs 2 test -configuration Debug \
+  -project BookSync.xcodeproj -scheme BookSync \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -disableAutomaticPackageResolution -parallel-testing-enabled NO \
+  -only-testing:BookSyncTests/ProgressCoordinatorTests \
+  -only-testing:BookSyncTests/IndependentUseTests \
+  -only-testing:BookSyncTests/PlayerControlsTests \
+  -only-testing:BookSyncTests/ReaderControlsTests \
+  -only-testing:BookSyncTests/PublicationRenderingTests \
+  -resultBundlePath LocalReports/SharedSessionHosted.xcresult \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+Use the same generated library for the four actual UI flows:
+
+```sh
+xcodebuild -quiet -jobs 2 test -configuration Debug \
+  -project BookSync.xcodeproj -scheme BookSyncSwipeTests \
+  -destination "platform=iOS Simulator,id=$BOOKSYNC_SIMULATOR_ID" \
+  -derivedDataPath DerivedData \
+  -clonedSourcePackagesDirPath .build/SourcePackages \
+  -disableAutomaticPackageResolution -parallel-testing-enabled NO \
+  -only-testing:BookSyncUITests/ProgressSwitchingUITests \
+  -only-testing:BookSyncUITests/PlayerControlsUITests \
+  -only-testing:BookSyncUITests/ReaderControlsUITests \
+  -only-testing:BookSyncUITests/IndependentReaderSwipeTests \
+  -resultBundlePath LocalReports/SharedSessionUI.xcresult \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+This screenshot flow is simulator-only with generated media. Physical checks use
+temporary generated/public hosted repositories and manual prepared-book switches.
+Use a new result filename each run. Remove only the recorded generated entries
+and exact task-owned Documents copies when finished; preserve other library data.
+
 ## Physical-device check
 
 The simplest route is Xcode Run on the connected phone using your signing team.

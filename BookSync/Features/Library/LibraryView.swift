@@ -89,7 +89,14 @@ struct LibraryView: View {
             .task {
                 await model.start()
                 #if DEBUG
-                if CommandLine.arguments.contains("--preparation-review-fixture"), let fixture, let repository = model.repository {
+                if CommandLine.arguments.contains("--progress-review-fixture"), let repository = model.repository,
+                   let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+                    do {
+                        _ = try await ProgressReviewFixture.seed(book: documents.appendingPathComponent("booksync-switch.epub"),
+                            audio: documents.appendingPathComponent("booksync-switch.mp3"), in: repository)
+                        await model.refresh()
+                    } catch { model.error = "The generated switching fixture could not be opened." }
+                } else if CommandLine.arguments.contains("--preparation-review-fixture"), let fixture, let repository = model.repository {
                     do {
                         let service = ImportService(repository: repository)
                         let draft = try await service.prepare(book: fixture.book, audio: fixture.audio) { _ in }

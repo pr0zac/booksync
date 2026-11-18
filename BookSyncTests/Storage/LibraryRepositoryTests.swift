@@ -306,12 +306,21 @@ import BookSyncAlignment
         #expect(reopened.session.readerLocator == Data("location".utf8))
         #expect(reopened.session.readerProgression == 0.25)
     }
+    @Test func synchronizationMetadataSurvivesSessionRoundtrip() throws {
+        let input = Data(#"{"mode":"listening","eventRevision":3,"synchronization":{"mapGeneration":"00000000-0000-0000-0000-000000000011","revision":3,"pendingSeekTarget":12.75}}"#.utf8)
+        let decoded = try JSONDecoder().decode(SessionSnapshot.self, from: input)
+        let output = try JSONEncoder().encode(decoded)
+        let dictionary = try #require(JSONSerialization.jsonObject(with: output) as? [String: Any])
+        #expect(dictionary["synchronization"] != nil)
+    }
+
     @Test func olderSessionAndStorageUsage() async throws {
         let legacy = Data("{\"mode\":\"reading\",\"eventRevision\":0}".utf8)
         let session = try JSONDecoder().decode(SessionSnapshot.self, from: legacy)
         #expect(session.lastUsedAt == nil)
         #expect(session.readerChapter == nil)
         #expect(session.readerProgression == nil)
+        #expect(session.synchronization == nil)
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let repo = try LibraryRepository(root: dir); let saved = try await pair(repo)
         let processing = try await repo.processingDirectory(saved.id)
@@ -321,6 +330,162 @@ import BookSyncAlignment
         #expect(try await repo.storageUsage(saved.id) == recordSize + 4 + 5 + 13)
         try FileManager.default.createSymbolicLink(at: processing.appendingPathComponent("link"), withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
         await #expect(throws: LibraryError.unsafePath) { try await repo.storageUsage(saved.id) }
+    }
+
+    @Test func synchronizedSessionCASPreservesJobMapAndActualPosition() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let published = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        let generation = try #require(published.map?.generation)
+        let job = JobSnapshot(status: "preparing", stage: "aligning")
+        _ = try await repo.updateJob(original.id, job: job)
+
+        var session = original.session
+        session.mode = "listening"
+        session.audioTime = 4.25
+        session.canonicalSentence = nil
+        session.resumeTime = nil
+        session.synchronization = SynchronizationMetadata(mapGeneration: generation, revision: 3, pendingSeekTarget: 12.75)
+        session.eventRevision = 8
+        let saved = try await repo.updateSession(original.id, session: session, expectedEventRevision: 7)
+        #expect(saved.session == session)
+        #expect(saved.job == job)
+        #expect(saved.map == published.map)
+
+        await #expect(throws: LibraryError.staleRevision) {
+            try await repo.updateSession(original.id, session: session, expectedEventRevision: 7)
+        }
+        session.eventRevision = 9
+        session.audioTime = 12.5
+        session.synchronization = SynchronizationMetadata(mapGeneration: generation, revision: 3)
+        _ = try await repo.updateSession(original.id, session: session, expectedEventRevision: 8)
+        let reopened = try await LibraryRepository(root: dir).load(original.id)
+        #expect(reopened.session == session)
+        #expect(reopened.job == job)
+        #expect(reopened.map == published.map)
+    }
+
+    @Test(arguments: [-0.1, 20.1, .infinity, .nan] as [Double])
+    func synchronizedSessionRejectsInvalidPendingTarget(_ target: Double) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let published = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        let generation = try #require(published.map?.generation)
+        var session = original.session
+        session.mode = "listening"
+        session.eventRevision = 8
+        session.synchronization = SynchronizationMetadata(mapGeneration: generation, revision: 1, pendingSeekTarget: target)
+        await #expect(throws: LibraryError.invalidRecord) {
+            try await repo.updateSession(original.id, session: session, expectedEventRevision: 7)
+        }
+        #expect(try await repo.load(original.id).session == original.session)
+    }
+
+    @Test func mapReplacementKeepsOldRecordAndAllowsFreshAdoptionRevision() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let published = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        let generation = try #require(published.map?.generation)
+
+        var session = original.session
+        session.eventRevision = 8
+        session.synchronization = SynchronizationMetadata(mapGeneration: generation, revision: 12)
+        let saved = try await repo.updateSession(original.id, session: session, expectedEventRevision: 7)
+
+        var regressed = session
+        regressed.eventRevision = 9
+        regressed.synchronization = SynchronizationMetadata(mapGeneration: generation, revision: 11)
+        await #expect(throws: LibraryError.staleRevision) {
+            try await repo.updateSession(original.id, session: regressed, expectedEventRevision: 8)
+        }
+
+        let replacement = try await repo.publishMap(data, id: original.id, expectedRevision: saved.revision, expected: provenance, index: index)
+        let nextGeneration = try #require(replacement.map?.generation)
+        #expect(nextGeneration != generation)
+        let reopened = try await LibraryRepository(root: dir).load(original.id)
+        #expect(reopened.session == session)
+        #expect(reopened.map == replacement.map)
+
+        let job = JobSnapshot(status: "preparing", stage: "aligning")
+        let jobOnly = try await repo.updateJob(original.id, job: job)
+        #expect(jobOnly.job == job)
+        #expect(jobOnly.session == session)
+        #expect(jobOnly.map == replacement.map)
+
+        var cleared = session
+        cleared.eventRevision = 9
+        cleared.synchronization = nil
+        let independent = try await repo.updateSession(original.id, session: cleared, expectedEventRevision: 8)
+        #expect(independent.session == cleared)
+        #expect(independent.job == job)
+
+        session.eventRevision = 10
+        session.synchronization = SynchronizationMetadata(mapGeneration: nextGeneration, revision: 1)
+        let adopted = try await repo.updateSession(original.id, session: session, expectedEventRevision: 9)
+        #expect(adopted.session == session)
+        #expect(adopted.map == replacement.map)
+    }
+
+    @Test(arguments: [true, false])
+    func replacementMapRejectsSupersededSessionWrites(hasAdoption: Bool) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let first = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        let earlierGeneration = try #require(first.map?.generation)
+        var loaded = first
+        if hasAdoption {
+            var adopted = first.session
+            adopted.eventRevision += 1
+            adopted.synchronization = SynchronizationMetadata(mapGeneration: earlierGeneration, revision: 12)
+            loaded = try await repo.updateSession(original.id, session: adopted, expectedEventRevision: first.session.eventRevision)
+        }
+        let replacement = try await repo.publishMap(data, id: original.id, expectedRevision: loaded.revision, expected: provenance, index: index)
+        #expect(replacement.session.eventRevision == loaded.session.eventRevision)
+
+        var stale = loaded.session
+        stale.eventRevision += 1
+        stale.synchronization = SynchronizationMetadata(mapGeneration: earlierGeneration, revision: 13)
+        await #expect(throws: LibraryError.incompatibleArtifact) {
+            try await repo.updateSession(original.id, session: stale, expectedEventRevision: loaded.session.eventRevision)
+        }
+        #expect(try await repo.load(original.id) == replacement)
+    }
+
+    @Test func synchronizedSessionRejectsUnpublishedMapGeneration() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let original = try await pair(repo)
+        let (provenance, index, data) = try map(original)
+        let published = try await repo.publishMap(data, id: original.id, expectedRevision: original.revision, expected: provenance, index: index)
+        var session = published.session
+        session.eventRevision += 1
+        session.synchronization = SynchronizationMetadata(mapGeneration: UUID(), revision: 1)
+        await #expect(throws: LibraryError.incompatibleArtifact) {
+            try await repo.updateSession(original.id, session: session, expectedEventRevision: published.session.eventRevision)
+        }
+        #expect(try await repo.load(original.id) == published)
+    }
+
+    @Test func newImportRejectsSynchronizationWithoutMap() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let repo = try LibraryRepository(root: dir)
+        let stage = try await repo.beginImport()
+        try Data("book".utf8).write(to: stage.bookURL)
+        try Data("audio".utf8).write(to: stage.audioURL)
+        let session = SessionSnapshot(mode: "reading", synchronization: SynchronizationMetadata(mapGeneration: UUID(), revision: 1))
+        await #expect(throws: LibraryError.incompatibleArtifact) {
+            try await repo.commitImport(stage.id, title: "Title", author: nil, format: .m4b, duration: 20,
+                session: session, job: JobSnapshot(status: "notPrepared", stage: "notStarted"))
+        }
+        #expect(try await repo.list().books.isEmpty)
     }
 
     @Test func sessionRejectsInvalidProgressAndRevision() async throws {

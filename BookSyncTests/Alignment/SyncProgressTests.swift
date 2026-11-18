@@ -2,12 +2,27 @@ import BookSyncCore
 import Testing
 @testable import BookSyncAlignment
 
+func syncProgressFixtureMap() throws -> AlignmentMap {
+    let provenance = try AlignmentProvenance(bookSHA256: String(repeating: "a", count: 64), audioSHA256: String(repeating: "b", count: 64), sourceIndexSignature: "test", transcriptionSignature: "test", transcriptIdentity: String(repeating: "c", count: 64), audioDuration: 30)
+    let index = try BookAnchorIndex(sentences: [AlignmentSentence(id: "s1", chapter: "one", words: ["one two three four five"]), AlignmentSentence(id: "s2", chapter: "one", words: ["six seven eight nine ten"]), AlignmentSentence(id: "unmatched", chapter: "one", words: ["eleven twelve thirteen fourteen fifteen"])])
+    let map = try AlignmentMap(provenance: provenance, index: index, sentences: [SentenceTiming(sentenceID: "s1", start: 2, matchedWords: 5, totalWords: 5), SentenceTiming(sentenceID: "s2", start: 12, matchedWords: 5, totalWords: 5)], spans: [AudioSentenceSpan(sentenceID: "s1", range: AudioTimeRange(start: 2, end: 5)), AudioSentenceSpan(sentenceID: "s2", range: AudioTimeRange(start: 12, end: 15))])
+    return map
+}
+
 struct SyncProgressTests {
     private func coordinator() throws -> SyncProgress {
-        let provenance = try AlignmentProvenance(bookSHA256: String(repeating: "a", count: 64), audioSHA256: String(repeating: "b", count: 64), sourceIndexSignature: "test", transcriptionSignature: "test", transcriptIdentity: String(repeating: "c", count: 64), audioDuration: 30)
-        let index = try BookAnchorIndex(sentences: [AlignmentSentence(id: "s1", chapter: "one", words: ["one two three four five"]), AlignmentSentence(id: "s2", chapter: "one", words: ["six seven eight nine ten"]), AlignmentSentence(id: "unmatched", chapter: "one", words: ["eleven twelve thirteen fourteen fifteen"])])
-        let map = try AlignmentMap(provenance: provenance, index: index, sentences: [SentenceTiming(sentenceID: "s1", start: 2, matchedWords: 5, totalWords: 5), SentenceTiming(sentenceID: "s2", start: 12, matchedWords: 5, totalWords: 5)], spans: [AudioSentenceSpan(sentenceID: "s1", range: AudioTimeRange(start: 2, end: 5)), AudioSentenceSpan(sentenceID: "s2", range: AudioTimeRange(start: 12, end: 15))])
-        return SyncProgress(map: map)
+        SyncProgress(map: try syncProgressFixtureMap())
+    }
+
+    @Test(arguments: ["", "foreign", String(repeating: "a", count: 513)])
+    func invalidReaderAnchorCannotReplaceTrustedSelection(_ invalid: String) throws {
+        var progress = try coordinator()
+        _ = progress.handle(.readerSelection("s2"))
+        let accepted = progress.revision
+
+        #expect(progress.handle(.readerSelection(invalid)) == [.unavailable])
+        #expect(progress.readerSentence == "s2")
+        #expect(progress.revision == accepted)
     }
 
     @Test func selectionSeeksThenPlaysOnlyOnSuccess() throws {

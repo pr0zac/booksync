@@ -37,6 +37,15 @@ format. Equal percentages through the files are not sufficient for alignment.
   local preferences, separately from per-book progress. This is the T10
   implementation default, not an owner-confirmed new requirement.
 
+- T11 initially enables the shared session only for ready/readyWithGaps pairs
+  with a compatible published map and no library integrity issue. Retry,
+  interrupted/failed preparation and needsAttention retain independent use,
+  including when previous timing is retained. This is an implementation default.
+- Remember the first synchronized-position choice per published map generation.
+  A replacement map or inconsistent saved synchronization state asks again while
+  preserving both independent raw positions. This T11 conservative default does
+  not promote experimental alignment into accepted accuracy.
+
 These make the first version concrete and can be revised during review:
 
 - Native Swift app with SwiftUI screens and an embedded EPUB navigator.

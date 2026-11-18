@@ -97,6 +97,9 @@ public actor LibraryRepository {
               time(r.session.audioTime), time(r.session.resumeTime), bounded(r.session.readerChapter), r.session.readerProgression.map({ $0.isFinite && (0...1).contains($0) }) ?? true, r.session.lastUsedAt.map({ $0.timeIntervalSince1970.isFinite }) ?? true, ["notPrepared", "queued", "preparing", "paused", "interrupted", "cancelled", "failed", "ready", "readyWithGaps", "needsAttention"].contains(r.job.status), ["notStarted", "extractingBookText", "preparingAudio", "transcribing", "aligning", "validating"].contains(r.job.stage), bounded(r.job.pipelineVersion), bounded(r.job.provider), bounded(r.job.checkpointIdentity), bounded(r.job.errorCode, 64),
               r.job.completedWindows >= 0, r.job.totalWindows.map({ $0 >= r.job.completedWindows }) ?? true, r.job.elapsed.isFinite, r.job.elapsed >= 0,
               r.createdAt.timeIntervalSince1970.isFinite, r.updatedAt.timeIntervalSince1970.isFinite else { throw LibraryError.invalidRecord }
+        if let target = r.session.synchronization?.pendingSeekTarget {
+            guard r.session.mode == "listening", time(target) else { throw LibraryError.invalidRecord }
+        }
         if let map = r.map { guard validSource(map.file), map.file.byteCount <= maxMap, map.provenance.bookSHA256 == r.book.sha256, map.provenance.audioSHA256 == r.audio.sha256, map.provenance.audioDuration == r.duration else { throw LibraryError.invalidRecord } }
     }
     private func record(_ id: UUID) throws -> LibraryRecord {
@@ -119,6 +122,7 @@ public actor LibraryRepository {
     }
     public func cancelImport(_ id: UUID) throws { try fm.removeItem(at: path("Staging", id.uuidString)); activeImports.remove(id) }
     public func commitImport(_ id: UUID, title: String, author: String?, format: AudioFormat, duration: Double, session: SessionSnapshot, job: JobSnapshot, expectedBook: SourceFile? = nil, expectedAudio: SourceFile? = nil) throws -> LibraryRecord {
+        guard session.synchronization == nil else { throw LibraryError.incompatibleArtifact }
         let dir = try path("Staging", id.uuidString), bookURL = try path("Staging", id.uuidString, "book.epub"), audioURL = try path("Staging", id.uuidString, "audio")
         let book = try source(bookURL), audio = try source(audioURL), now = Date()
         guard (expectedBook == nil || expectedBook == book), (expectedAudio == nil || expectedAudio == audio) else { throw LibraryError.incompatibleArtifact }
@@ -147,6 +151,13 @@ public actor LibraryRepository {
         let current = try record(updated.id)
         guard current.revision == expectedRevision, updated.revision == expectedRevision else { throw LibraryError.staleRevision }
         guard current.schema == updated.schema, current.book == updated.book, current.audio == updated.audio, current.audioFormat == updated.audioFormat, current.duration == updated.duration, current.createdAt == updated.createdAt, current.map == updated.map else { throw LibraryError.invalidRecord }
+        if current.session != updated.session, let next = updated.session.synchronization {
+            guard current.map?.generation == next.mapGeneration else { throw LibraryError.incompatibleArtifact }
+            if let previous = current.session.synchronization,
+               previous.mapGeneration == next.mapGeneration, next.revision < previous.revision {
+                throw LibraryError.staleRevision
+            }
+        }
         var next = updated; guard next.revision < UInt64.max else { throw LibraryError.invalidRecord }; next.revision += 1; next.updatedAt = Date()
         try write(next, to: path("Books", next.id.uuidString, "record.json")); return next
     }

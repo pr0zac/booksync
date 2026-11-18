@@ -57,21 +57,21 @@ struct PairDetailsView: View {
                                 if let author = book.author { Text(author).foregroundStyle(.secondary) }
                             }
                         }
-                        NavigationLink { IndependentUseView(bookID: id, mode: .reading, repository: repository) } label: { Label("Read", systemImage: "book") }
-                        NavigationLink { IndependentUseView(bookID: id, mode: .listening, repository: repository) } label: { Label("Listen", systemImage: "headphones") }
+                        NavigationLink { destination(for: book, mode: .reading, repository: repository) } label: { Label("Read", systemImage: "book") }
+                        NavigationLink { destination(for: book, mode: .listening, repository: repository) } label: { Label("Listen", systemImage: "headphones") }
                     }
                     Section("Preparation") {
                         LabeledContent("Status", value: library.needsAttention(id) ? "Needs attention" : preparationStatus(book.job.status))
                         LabeledContent("Experimental timing", value: library.needsAttention(id) ? "Unavailable — needs attention" : timingStatus(book))
                         NavigationLink("Preparation and retry") { PreparationView(book: book, model: preparation) { await library.refresh() } }
                     }
-                    Section("Independent positions") {
+                    Section("Saved positions") {
                         LabeledContent("Last used", value: book.session.lastUsedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unavailable")
                         LabeledContent("Mode", value: book.session.lastUsedAt == nil ? "Unavailable" : book.session.mode.capitalized)
                         LabeledContent("Reading", value: book.session.readerProgression.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "Unavailable")
                         if let chapter = book.session.readerChapter { LabeledContent("Chapter", value: chapter) }
                         LabeledContent("Listening", value: book.session.audioTime.map { Duration.seconds($0).formatted(.time(pattern: .hourMinuteSecond)) } ?? "Unavailable")
-                        Text("These positions are independent until synchronization is available.").font(.footnote).foregroundStyle(.secondary)
+                        Text(ProgressCoordinator.eligible(book) && !library.needsAttention(id) ? "Reading and listening use experimental timing where available." : "Reading and listening positions are saved independently.").font(.footnote).foregroundStyle(.secondary)
                     }
                     Section("Storage") {
                         if let storage { LabeledContent("App storage", value: ByteCountFormatter.string(fromByteCount: storage, countStyle: .file)) }
@@ -95,6 +95,14 @@ struct PairDetailsView: View {
         }
         .alert("Book Details", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") { error = nil } } message: { Text(error ?? "") }
     }
+    @ViewBuilder private func destination(for book: LibraryRecord, mode: IndependentUseMode, repository: LibraryRepository) -> some View {
+        if ProgressCoordinator.eligible(book) && !library.needsAttention(id) {
+            BookSessionView(bookID: id, mode: mode, repository: repository)
+        } else {
+            IndependentUseView(bookID: id, mode: mode, repository: repository)
+        }
+    }
+
     private func loadStorage() async {
         guard let repository = library.repository else { return }
         do { storage = try await repository.storageUsage(id); storageFailed = false }

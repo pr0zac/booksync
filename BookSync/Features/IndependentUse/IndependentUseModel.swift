@@ -1,61 +1,11 @@
 import AVFoundation
+import BookSyncAlignment
 import BookSyncAudio
 import BookSyncStorage
 import Foundation
 import ReadiumNavigator
 import ReadiumShared
 import UIKit
-
-// Each queued snapshot follows the prior event. A failed or stale write stops the
-// queue; an older event is never rebased onto another session's newer progress.
-@MainActor
-final class IndependentSessionWriter {
-    private let id: UUID
-    private let repository: LibraryRepository
-    private var session: SessionSnapshot
-    private var tail: Task<Bool, Never>?
-    private var accepting = true
-    var onFailure: (() -> Void)?
-    var beforeNextWrite: (() async -> Void)?
-
-    init(id: UUID, repository: LibraryRepository, session: SessionSnapshot) {
-        self.id = id; self.repository = repository; self.session = session
-    }
-    private func enqueue(_ change: (inout SessionSnapshot) -> Void) {
-        guard accepting, session.eventRevision < UInt64.max else { return }
-        let expected = session.eventRevision
-        change(&session); session.eventRevision += 1
-        let snapshot = session, previous = tail, repository = repository, id = id
-        let barrier = beforeNextWrite
-        beforeNextWrite = nil
-        tail = Task { [weak self] in
-            if let previous, !(await previous.value) { return false }
-            await barrier?()
-            do {
-                _ = try await repository.updateSession(id, session: snapshot, expectedEventRevision: expected)
-                return true
-            } catch {
-                self?.onFailure?()
-                return false
-            }
-        }
-    }
-    func opened(_ mode: IndependentUseMode) {
-        enqueue { $0.mode = mode == .reading ? "reading" : "listening"; $0.lastUsedAt = Date() }
-    }
-    func readingPosition(_ data: Data, chapter: String?, progression: Double?, sourceAnchor: String? = nil) {
-        enqueue { $0.readerLocator = data; $0.readerChapter = chapter; $0.readerProgression = progression; $0.sourceAnchor = sourceAnchor }
-    }
-    func audioPosition(_ time: Double) {
-        guard time.isFinite, time >= 0 else { return }
-        enqueue { $0.audioTime = time }
-    }
-    func flush() async -> Bool { await tail?.value ?? true }
-    @discardableResult func close() async -> Bool {
-        accepting = false
-        return await tail?.value ?? true
-    }
-}
 
 @MainActor
 final class IndependentUseModel: ObservableObject {
@@ -68,7 +18,7 @@ final class IndependentUseModel: ObservableObject {
     }
     private static var handoffs: [HandoffKey: Handoff] = [:]
     private var handoffKey: HandoffKey { HandoffKey(repository: ObjectIdentifier(repository), id: id) }
-    private var closingTask: Task<Bool, Never>?
+    var closingTask: Task<Bool, Never>?
     private var closeDeadline: ContinuousClock.Instant?
     @Published var loading = true
     @Published var message: String?
@@ -77,35 +27,52 @@ final class IndependentUseModel: ObservableObject {
     @Published var audioReady = false
     @Published var time = 0.0
     private let id: UUID
-    private let mode: IndependentUseMode
+    let mode: IndependentUseMode
+    let experimental: Bool
+    @Published var coordinator: ProgressCoordinator?
+    @Published var fullPlayer = false
+    @Published var unavailableSwitch: IndependentUseMode?
+    @Published var pendingListen = false
+    @Published var switchingReader = false
+    @Published var independentMode: IndependentUseMode?
+    let detailsEntryIntent: UUID
+    var switchIntent: UUID
+    var readerMounted = false
+    private var savedReaderUnresolvable = false
+    var queuedPage: UUID?
+    private var opening = false
+    var entered = false
+    var writingFailed = false
     private let repository: LibraryRepository
     private let captureSentence: (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String?
-    private var writer: IndependentSessionWriter?
+    var writer: IndependentSessionWriter?
     // Test barrier for the next accepted snapshot, after native confirmation.
     func beforeNextSessionWrite(_ barrier: @escaping () async -> Void) {
         writer?.beforeNextWrite = barrier
     }
-    private var session: PublicationSession?
+    var session: PublicationSession?
     @Published private(set) var readerPreferences: ReaderPreferences
     @Published private(set) var chapters: [ReaderChapter] = []
     private let preferencesStore: ReaderPreferencesStore
-    private var readerAnchor: String?
-    private var readerIntent = UUID()
-    private var explicitReaderCommand: UUID?
+    var readerAnchor: String?
+    var readerIntent = UUID()
+    var explicitReaderCommand: UUID?
     @Published private(set) var savedSentenceFeedback: UUID?
     private var feedbackExpiry: Task<Void, Never>?
     private var layoutRequest = UUID()
-    private var rawContentsAnchor: Link?
+    var rawContentsAnchor: Link?
+    var savedRawLocator: Locator?
     private var lastLayoutError: String?
     private var pendingRestore: String?
     private var readerSaveTask: Task<Void, Never>?
     private var readerSaveToken = UUID()
-    private var readerSavePending = false
-    private var readerCaptureFailed = false
-    private let player = AudioPlayer()
+    var readerSavePending = false
+    var readerCaptureFailed = false
+    let player = AudioPlayer()
     private let playerPreferences: PlayerPreferencesStore
+    var mappedReadLocator: (EPUBNavigatorViewController) async -> Locator? = { await $0.firstVisibleElementLocator() }
     var beforeSeekDelivery: (() async -> Void)?
-    private var canSampleAudio = false
+    var canSampleAudio = false
     private let activationFailure = "Unable to start audio playback. Try Play again."
     private let releaseFailure = "Audio is paused, but the audio session could not be released."
     private let seekFailure = "Unable to seek. Choose a position to try again."
@@ -118,7 +85,7 @@ final class IndependentUseModel: ObservableObject {
     private let audioSession: ForegroundAudioSession
     private var playIntent: UUID?
     private var sessionAcquired = false
-    private var seekSucceeded = true
+    var seekSucceeded = true
     @Published private(set) var startingPlayback = false
     @Published private(set) var duration = 0.0
     @Published private(set) var audioTitle = ""
@@ -130,15 +97,22 @@ final class IndependentUseModel: ObservableObject {
     @Published private(set) var rateNotice: String?
 
     init(id: UUID, mode: IndependentUseMode, repository: LibraryRepository,
-         preferencesStore: ReaderPreferencesStore = ReaderPreferencesStore(),
+         experimental: Bool = false, preferencesStore: ReaderPreferencesStore = ReaderPreferencesStore(),
          playerPreferences: PlayerPreferencesStore = PlayerPreferencesStore(),
          audioSession: ForegroundAudioSession = .shared,
          captureSentence: @escaping (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String? = { await $0.firstFullyVisibleSentence(in: $1, at: $2) }) {
-        self.id = id; self.mode = mode; self.repository = repository; self.captureSentence = captureSentence
+        let entry = UUID()
+        detailsEntryIntent = entry
+        switchIntent = entry
+        self.id = id; self.mode = mode; self.experimental = experimental
+        self.fullPlayer = mode == .listening; self.repository = repository; self.captureSentence = captureSentence
         self.playerPreferences = playerPreferences; self.audioSession = audioSession
         self.preferencesStore = preferencesStore; readerPreferences = preferencesStore.load()
     }
     func open() async {
+        guard !opening, !experimental || loading else { return }
+        opening = true
+        defer { opening = false }
         let token = generation
         while let handoff = Self.handoffs[handoffKey] {
             let saved = await handoff.task.value
@@ -155,72 +129,121 @@ final class IndependentUseModel: ObservableObject {
             let writer = IndependentSessionWriter(id: id, repository: repository, session: record.session)
             writer.onFailure = { [weak self] in
                 guard let self, self.generation == token else { return }
+                self.writingFailed = true
+                if self.coordinator != nil {
+                    self.invalidateSwitch()
+                    self.stopTransport()
+                }
                 self.message = "Unable to save position. Reopen this book to try again."
             }
-            if mode == .reading {
-                let session = try await PublicationSession.open(file: urls.book)
-                guard generation == token, !Task.isCancelled else { return }
-                var initial: Locator?
-                if let data = record.session.readerLocator, let string = String(data: data, encoding: .utf8),
-                   let json = try? JSONValue(jsonString: string), let locator = try? Locator(json: json, warnings: nil),
-                   session.publication.readingOrder.contains(where: { $0.href == locator.href.string }) {
-                    // Restore EPUB IDs through the same checked path as Contents.
-                    // Readium's raw-fragment jump cannot safely handle every ID.
-                    if let id = locator.locations.fragments.first {
-                        var target = URLComponents()
-                        target.fragment = id
-                        if let encoded = target.percentEncodedFragment {
-                            rawContentsAnchor = Link(href: locator.href.string + "#" + encoded)
-                        }
-                        initial = locator.copy(locations: { $0.fragments = [] })
-                    } else { initial = locator }
+            if mode == .reading || experimental {
+                do {
+                    let publication = try await PublicationSession.open(file: urls.book)
+                    guard generation == token, !Task.isCancelled else { return }
+                    try configureReader(publication, snapshot: record.session)
+                    if experimental {
+                        let loaded = try? await ProgressCoordinator.load(record: record, publication: publication, repository: repository)
+                        guard generation == token, !Task.isCancelled else { return }
+                        coordinator = loaded
+                        if let loaded, loaded.adopted { fullPlayer = loaded.progress.authority == .listening }
+                    }
+                } catch {
+                    if mode == .reading { throw error }
                 }
-                chapters = ReaderChapter.contents(session.publication.manifest.tableOfContents)
-                let style = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.traitCollection.userInterfaceStyle ?? .light
-                let navigator = try session.makeNavigator(initialLocation: initial, preferences: readerPreferences.epub(for: style),
-                    editingActions: EditingAction.defaultActions + [ReaderHostController.continueAction])
-                pendingRestore = record.session.sourceAnchor.flatMap { id in session.sentences.contains(where: { $0.id == id }) ? id : nil }
-                readerAnchor = pendingRestore
-                session.onUserBrowse = { [weak self] in
-                    self?.dismissSavedSentenceFeedback()
-                    self?.readerIntent = UUID(); self?.explicitReaderCommand = nil; self?.pendingRestore = nil
-                }
-                session.onUserPageTurn = { [weak self] locator in self?.save(locator) }
-                session.onUserSettled = { [weak self] in self?.save() }
-                session.onUserMoveUnresolved = { [weak self] in self?.readerCaptureFailed = true }
-                self.session = session; self.navigator = navigator
-            } else {
-                player.onFailure = { [weak self] in
-                    guard let self, self.generation == token else { return }
-                    self.playbackFailed()
-                }
-                let speed = playerPreferences.loadRate()
-                try await player.open(url: urls.audio, mimeType: record.audioFormat == .mp3 ? "audio/mpeg" : "audio/mp4",
-                                      durationLimit: record.duration, initialTime: record.session.audioTime ?? 0, rate: speed)
-                guard generation == token, !Task.isCancelled else { return }
-                guard player.position != nil else { throw AudioPlayer.Failure.unavailable }
-                audioTitle = record.title
-                duration = player.duration
-                audioReady = true; canSampleAudio = true
-                readPlayerState()
-                updateRateNotice(preferred: speed)
-                player.onChange = { [weak self] in
-                    guard let self, self.generation == token else { return }
-                    self.readPlayerState()
-                }
-                player.onEnd = { [weak self] in
-                    guard let self, self.generation == token else { return }
-                    self.pause()
-                }
-                installAudioSessionObservers()
             }
             guard generation == token, !Task.isCancelled else { return }
-            self.writer = writer; writer.opened(mode); loading = false
+            if experimental && coordinator == nil {
+                independentMode = mode
+                message = "Synchronization is unavailable. Use this position independently or retry preparation in Book Details."
+            }
+            if mode == .listening || coordinator != nil {
+                do {
+                    try await configurePlayer(url: urls.audio, record: record, token: token)
+                } catch {
+                    guard mode == .reading, navigator != nil else { throw error }
+                    coordinator = nil
+                    independentMode = .reading
+                    fullPlayer = false
+                    message = "Audio is unavailable. You can still read this book independently."
+                }
+            }
+            guard generation == token, !Task.isCancelled else { return }
+            self.writer = writer
+            if coordinator == nil { writer.opened(mode) }
+            loading = false
         } catch {
             guard generation == token, !Task.isCancelled else { return }
+            readerIntent = UUID()
+            pendingRestore = nil
+            if let navigator { session?.detach(from: navigator) }
+            navigator = nil
+            session = nil
+            coordinator = nil
+            fullPlayer = mode == .listening
             loading = false; message = mode == .reading ? "Unable to open this book." : "Unable to open this audiobook. Return to the library and import a playable MP3 or M4B."
         }
     }
+    private func configurePlayer(url: URL, record: LibraryRecord, token: UUID) async throws {
+        player.onFailure = { [weak self] in
+            guard let self, self.generation == token else { return }
+            self.playbackFailed()
+        }
+        let speed = playerPreferences.loadRate()
+        try await player.open(url: url, mimeType: record.audioFormat == .mp3 ? "audio/mpeg" : "audio/mp4",
+                              durationLimit: record.duration, initialTime: record.session.audioTime ?? 0, rate: speed)
+        guard generation == token, !Task.isCancelled else { return }
+        guard player.position != nil else { throw AudioPlayer.Failure.unavailable }
+        audioTitle = record.title
+        duration = player.duration
+        audioReady = true; canSampleAudio = true
+        readPlayerState()
+        updateRateNotice(preferred: speed)
+        player.onChange = { [weak self] in
+            guard let self, self.generation == token else { return }
+            self.readPlayerState()
+        }
+        player.onEnd = { [weak self] in
+            guard let self, self.generation == token else { return }
+            self.pause()
+        }
+        installAudioSessionObservers()
+    }
+
+    private func configureReader(_ session: PublicationSession, snapshot: SessionSnapshot) throws {
+        var initial: Locator?
+        if let data = snapshot.readerLocator, let string = String(data: data, encoding: .utf8),
+           let json = try? JSONValue(jsonString: string), let locator = try? Locator(json: json, warnings: nil),
+           session.publication.readingOrder.contains(where: { $0.href == locator.href.string }) {
+            // Restore EPUB IDs through the same checked path as Contents.
+            // Readium's raw-fragment jump cannot safely handle every ID.
+            if let id = locator.locations.fragments.first {
+                var target = URLComponents()
+                target.fragment = id
+                if let encoded = target.percentEncodedFragment {
+                    rawContentsAnchor = Link(href: locator.href.string + "#" + encoded)
+                }
+                initial = locator.copy(locations: { $0.fragments = [] })
+            } else { initial = locator }
+        }
+        savedRawLocator = initial
+        chapters = ReaderChapter.contents(session.publication.manifest.tableOfContents)
+        let style = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.traitCollection.userInterfaceStyle ?? .light
+        let navigator = try session.makeNavigator(initialLocation: initial, preferences: readerPreferences.epub(for: style),
+            editingActions: EditingAction.defaultActions + [ReaderHostController.continueAction])
+        pendingRestore = snapshot.sourceAnchor.flatMap { id in session.sentences.contains(where: { $0.id == id }) ? id : nil }
+        readerAnchor = pendingRestore
+        savedReaderUnresolvable = pendingRestore == nil && initial == nil && (snapshot.sourceAnchor != nil || snapshot.readerLocator != nil)
+        session.onUserBrowse = { [weak self] in
+            self?.readerInputBegan()
+            self?.dismissSavedSentenceFeedback()
+            self?.readerIntent = UUID(); self?.explicitReaderCommand = nil; self?.pendingRestore = nil
+        }
+        session.onUserPageTurn = { [weak self] locator in self?.save(locator) }
+        session.onUserSettled = { [weak self] in self?.save() }
+        session.onUserMoveUnresolved = { [weak self] in self?.readerCaptureFailed = true }
+        self.session = session; self.navigator = navigator
+    }
+
     private typealias ReaderPosition = (data: Data, chapter: String?, progression: Double?)
 
     private func saveRawPosition(_ locator: Locator, anchor: String? = nil) -> ReaderPosition? {
@@ -241,14 +264,45 @@ final class IndependentUseModel: ObservableObject {
         let foundTitle = current?.title ?? session.map { title(in: $0.publication.manifest.tableOfContents) } ?? nil
         let chapter = foundTitle.flatMap { !$0.isEmpty && $0.utf8.count <= 512 ? $0 : nil }
         guard data.count <= 262_144 else { message = "Unable to save this reading position."; return nil }
-        writer?.readingPosition(data, chapter: chapter, progression: progression, sourceAnchor: anchor)
-        readerAnchor = anchor; rawContentsAnchor = nil
+        storeReaderPosition(data, chapter: chapter, progression: progression, anchor: anchor)
+        savedReaderUnresolvable = false
+        readerAnchor = anchor; rawContentsAnchor = nil; savedRawLocator = locator
         return (data, chapter, progression)
+    }
+
+    func storeMappedRead(_ anchor: String, at time: Double, locator: Locator?, href: String) {
+        coordinator?.handle(.read(pausedTime: time))
+        readerCaptureFailed = false
+        savedReaderUnresolvable = false
+        readerAnchor = anchor
+        rawContentsAnchor = nil
+        let resource = AnyURL(string: href)
+        let matchingLocator = locator.flatMap { $0.href == resource ? $0 : nil }
+        let data = matchingLocator.flatMap { try? $0.jsonString() }.map { Data($0.utf8) }
+            .flatMap { $0.count <= 262_144 ? $0 : nil }
+        savedRawLocator = data == nil ? nil : matchingLocator
+        let location = data == nil ? nil : navigator?.currentLocation.flatMap { $0.href == resource ? $0 : nil }
+        let chapter = location?.title.flatMap { !$0.isEmpty && $0.utf8.count <= 512 ? $0 : nil }
+        let progression = location?.locations.totalProgression.flatMap { (0...1).contains($0) ? $0 : nil }
+        guard let coordinator else { return }
+        writer?.enqueue {
+            coordinator.write(to: &$0)
+            $0.readerLocator = data
+            $0.readerChapter = chapter
+            $0.readerProgression = progression
+        }
     }
 
     private func save(_ locator: Locator? = nil, chapter: (target: PublicationSession.ChapterTarget, link: Link)? = nil) {
         guard let session, let navigator, let confirmed = chapter?.target.viewport ?? session.confirmedViewport else { return }
+        if coordinator?.progress.authority == .listening { coordinator?.handle(.browse); return }
         cancelReaderSave()
+        // A verified move supersedes the previous exact resume even while WebKit resolves its sentence.
+        if coordinator?.adopted == true {
+            coordinator?.handle(.readerUnresolved)
+            readerAnchor = nil
+            if chapter == nil && locator == nil { persistProgress() }
+        }
         // Explicit page controls already have the locator, so persist it immediately.
         let knownPosition = (chapter?.target.locator ?? locator).flatMap { saveRawPosition($0) }
         if let chapter {
@@ -288,8 +342,8 @@ final class IndependentUseModel: ObservableObject {
                         guard let self, self.readerSaveToken == token else { return }
                         if current == confirmed, anchor != nil || rawOnly {
                             if let anchor {
-                                self.writer?.readingPosition(position.data, chapter: position.chapter,
-                                                             progression: position.progression, sourceAnchor: anchor)
+                                self.storeReaderPosition(position.data, chapter: position.chapter,
+                                                         progression: position.progression, anchor: anchor)
                                 self.readerAnchor = anchor; self.rawContentsAnchor = nil
                             }
                             self.readerSavePending = false
@@ -309,8 +363,21 @@ final class IndependentUseModel: ObservableObject {
     private func cancelReaderSave() {
         readerSaveToken = UUID(); readerSaveTask?.cancel(); readerSaveTask = nil; readerSavePending = false
     }
+    func supersedeReaderWorkForAudioSeek() {
+        if queuedPage != nil || explicitReaderCommand != nil || session?.hasPendingUserMove == true {
+            readerIntent = UUID()
+            queuedPage = nil
+            explicitReaderCommand = nil
+            session?.cancelNavigation()
+        }
+        if readerSavePending { cancelReaderSave() }
+        readerCaptureFailed = false
+    }
+
     func restore() async {
         guard let session, let navigator else { return }
+        guard !experimental || !readerMounted else { return }
+        defer { readerMounted = true }
         let token = readerIntent, layout = layoutRequest, anchor = pendingRestore
         pendingRestore = nil
         do {
@@ -323,10 +390,13 @@ final class IndependentUseModel: ObservableObject {
             } else if let rawContentsAnchor {
                 try await session.openChapter(rawContentsAnchor, in: navigator)
             } else if let initial = await session.firstFullyVisibleSentence(in: navigator), readerIntent == token, layoutRequest == layout {
-                readerAnchor = initial
+                if !savedReaderUnresolvable { readerAnchor = initial }
             }
         } catch is CancellationError {} catch {
-            if token == readerIntent { message = "Unable to restore the saved passage." }
+            if token == readerIntent {
+                message = "Unable to restore the saved passage."
+                if experimental { readerCaptureFailed = true }
+            }
         }
     }
 
@@ -351,11 +421,12 @@ final class IndependentUseModel: ObservableObject {
             try? await Task.sleep(for: .milliseconds(40))
         }
         guard current() else { return }
-        var anchor = readerAnchor
-        let raw = rawContentsAnchor
+        let previewing = coordinator?.progress.authority == .listening && coordinator?.progress.following == false
+        var anchor = previewing ? nil : readerAnchor
+        let raw = previewing ? nil : rawContentsAnchor
         if anchor == nil, raw == nil { anchor = await session.firstFullyVisibleSentence(in: navigator) }
         guard current() else { return }
-        readerAnchor = anchor
+        if !previewing && !savedReaderUnresolvable { readerAnchor = anchor }
         session.cancelNavigation()
         let previous = readerPreferences, preferences = requested ?? previous
         let style = navigator.traitCollection.userInterfaceStyle
@@ -398,6 +469,7 @@ final class IndependentUseModel: ObservableObject {
     // Both actions use the same three-second close handoff as settled page turns.
     private func beginReaderCommand(_ command: ExplicitReaderCommand) -> Task<Void, Never> {
         guard let session, let navigator, closingTask == nil else { return Task {} }
+        readerInputBegan()
         dismissSavedSentenceFeedback()
         let token = UUID(), layout = layoutRequest
         readerIntent = token; explicitReaderCommand = token; pendingRestore = nil
@@ -476,18 +548,30 @@ final class IndependentUseModel: ObservableObject {
 
     @discardableResult func page(_ forward: Bool) -> Task<Bool, Never>? {
         guard let session, let navigator else { return nil }
+        readerInputBegan()
         dismissSavedSentenceFeedback()
         readerIntent = UUID(); explicitReaderCommand = nil; pendingRestore = nil
-        return Task { await session.turnPage(forward: forward, in: navigator) }
+        let token = UUID(), user = readerIntent
+        queuedPage = token
+        return Task {
+            defer { if queuedPage == token { queuedPage = nil } }
+            guard readerIntent == user, queuedPage == token else { return false }
+            return await session.turnPage(forward: forward, in: navigator)
+        }
     }
     func togglePlayback() {
         guard audioReady, closingTask == nil else { return }
-        if playIntent != nil { pause(); return }
-        guard !seeking, canSampleAudio else { return }
+        if playIntent != nil || pendingListen { pause(); return }
+        if coordinator != nil { requestListen(expand: false); return }
+        startTransport()
+    }
+
+    func startTransport() {
+        guard playIntent == nil, !seeking, canSampleAudio else { return }
         let intent = UUID()
         playIntent = intent; startingPlayback = true
         let acquisition = audioSession.acquire(for: intent) { [weak self] in self?.pause() }
-        if time >= duration - 0.05 { seekAudio(to: 0) }
+        if time >= duration - 0.05 && coordinator == nil { seekAudio(to: 0) }
         Task { [weak self] in
             let acquired = await acquisition.value
             guard let self, self.playIntent == intent else { return }
@@ -521,6 +605,25 @@ final class IndependentUseModel: ObservableObject {
     }
 
     func pause() {
+        invalidateSwitch()
+        stopTransport()
+        if coordinator?.adopted == true {
+            if let value = confirmedTime {
+                coordinator?.handle(.pause(actualTime: value))
+                persistProgress()
+            }
+        } else if coordinator == nil {
+            if audioReady, seeking || !canSampleAudio { writer?.audioPosition(time) }
+            else { saveAudio() }
+        }
+    }
+
+    var confirmedTime: Double? {
+        guard audioReady else { return nil }
+        return canSampleAudio && !seeking ? player.position : time
+    }
+
+    func stopTransport() {
         let intent = playIntent
         playIntent = nil; sessionAcquired = false; startingPlayback = false
         periodicSave?.cancel(); periodicSave = nil
@@ -533,14 +636,17 @@ final class IndependentUseModel: ObservableObject {
                 self.message = self.releaseFailure
             }
         }
-        if audioReady, seeking || !canSampleAudio {
-            writer?.audioPosition(time)
-        } else { saveAudio() }
     }
 
     private func saveAudio() {
         guard audioReady, canSampleAudio, !seeking, let value = player.position else { return }
-        time = value; writer?.audioPosition(value)
+        time = value
+        if let coordinator {
+            if coordinator.adopted && coordinator.progress.authority == .listening {
+                self.coordinator?.handle(.audioPosition(value))
+                persistProgress()
+            }
+        } else { writer?.audioPosition(value) }
     }
 
     private func readPlayerState() {
@@ -549,7 +655,12 @@ final class IndependentUseModel: ObservableObject {
         audioChapters = player.chapters
         loadingChapters = player.loadingChapters
         chaptersUnavailable = player.chaptersUnavailable
-        if canSampleAudio, !seeking, let value = player.position { time = value }
+        if canSampleAudio, !seeking, let value = player.position {
+            time = value
+            if coordinator?.adopted == true && coordinator?.progress.authority == .listening {
+                coordinator?.handle(.audioPosition(value))
+            }
+        }
     }
 
     private func updateRateNotice(preferred: Double) {
@@ -569,7 +680,13 @@ final class IndependentUseModel: ObservableObject {
 
     @discardableResult func seekAudio(to seconds: Double) -> Task<Bool, Never>? {
         guard seconds.isFinite, audioReady, closingTask == nil else { return nil }
-        let target = min(duration, max(0, seconds)), token = UUID()
+        let target = min(duration, max(0, seconds))
+        if coordinator != nil { return requestAudioSeek(to: target) }
+        return beginNativeSeek(to: target)
+    }
+
+    @discardableResult func beginNativeSeek(to target: Double, revision: UInt64? = nil) -> Task<Bool, Never> {
+        let token = UUID(), intent = switchIntent
         if canSampleAudio, let baseline = player.position { time = baseline }
         seekToken = token; seekTarget = target; seeking = true; canSampleAudio = false; seekSucceeded = false
         let nativeSeek = player.beginSeek(to: target)
@@ -580,12 +697,27 @@ final class IndependentUseModel: ObservableObject {
             guard seekToken == token, closeDeadline.map({ ContinuousClock.now < $0 }) ?? true else { return false }
             seeking = false; seekTarget = nil
             guard completed, !Task.isCancelled, let value = player.position, let writer else {
-                pause()
+                if let revision {
+                    coordinator?.handle(.seekCompleted(revision: revision, success: false, actualTime: time))
+                    persistProgress()
+                    stopTransport()
+                    pendingListen = false
+                } else { pause() }
                 message = seekFailure
                 return false
             }
             if message == seekFailure { message = nil }
             canSampleAudio = true; seekSucceeded = true; time = value
+            if let revision {
+                let effects = coordinator?.handle(.seekCompleted(revision: revision, success: true, actualTime: value)) ?? []
+                if coordinator?.progress.revision != revision { coordinator?.handle(.audioPosition(value)) }
+                persistProgress()
+                let saved = await writer.flush()
+                guard saved, intent == switchIntent, seekToken == token, closingTask == nil, !writingFailed else { return saved }
+                pendingListen = false
+                if effects.contains(.play) { startTransport() }
+                return saved
+            }
             writer.audioPosition(value)
             startPlaybackIfReady()
             return await writer.flush()
@@ -600,7 +732,14 @@ final class IndependentUseModel: ObservableObject {
         seekToken = UUID(); seekTask?.cancel(); seekTask = nil
         seekSucceeded = !seeking; seeking = false; seekTarget = nil
         canSampleAudio = false
-        pause()
+        if coordinator != nil {
+            invalidateSwitch()
+            stopTransport()
+            if let revision = coordinator?.progress.revision {
+                coordinator?.handle(.seekCompleted(revision: revision, success: false, actualTime: time))
+                persistProgress()
+            }
+        } else { pause() }
         audioReady = false
         message = "Playback failed. Reopen the audiobook or import a playable copy."
     }
@@ -627,7 +766,11 @@ final class IndependentUseModel: ObservableObject {
         generation = UUID(); layoutRequest = UUID()
         if explicitReaderCommand == nil { readerIntent = UUID() }
         session?.beginClosing(preservingExplicitCommand: explicitReaderCommand != nil)
-        pause()
+        if coordinator?.progress.snapshot.pendingSeekTarget != nil {
+            invalidateSwitch()
+            stopTransport()
+            persistProgress()
+        } else { pause() }
         notifications.forEach(NotificationCenter.default.removeObserver); notifications.removeAll()
         player.onChange = nil; player.onFailure = nil; player.onEnd = nil
         // Cancel an in-progress open immediately. An accepted seek can still
