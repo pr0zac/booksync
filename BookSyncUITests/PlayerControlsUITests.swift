@@ -40,7 +40,7 @@ final class PlayerControlsUITests: XCTestCase {
         XCTAssertTrue(reaches("0:20"))
         let slider = app.sliders["Audio position"]
         slider.coordinate(withNormalizedOffset: .init(dx: 0.34, dy: 0.5)).press(
-            forDuration: 0.3, thenDragTo: slider.coordinate(withNormalizedOffset: .init(dx: 0.65, dy: 0.5)))
+            forDuration: 0.3, thenDragTo: slider.coordinate(withNormalizedOffset: .init(dx: 0.60, dy: 0.5)))
         let dragged = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value IN %@", (36...42).map { "0:" + String($0) }), object: elapsed)
         XCTAssertEqual(XCTWaiter.wait(for: [dragged], timeout: 4), .completed)
         middle.tap()
@@ -95,6 +95,62 @@ final class PlayerControlsUITests: XCTestCase {
         #else
         throw XCTSkip("Requires the generated-fixture simulator.")
         #endif
+    }
+
+    @MainActor func testGeneratedPlaybackContinuesThroughHomeAndRestoresPausedTime() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "local.booksync.BookSync")
+        app.launch()
+        let row = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "BookSync Source Mapping EPUB 2,")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 12), "Seed SourceMapping2 with PlayerChapters.m4b.")
+        row.tap()
+        app.buttons["Listen"].tap()
+        let middle = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Middle Tone")).firstMatch
+        XCTAssertTrue(middle.waitForExistence(timeout: 10))
+        let speed = app.buttons["Playback speed"]
+        if speed.value as? String != "1×" {
+            speed.tap()
+            app.buttons["1×"].tap()
+        }
+        let elapsed = app.staticTexts["Elapsed time"]
+        middle.tap()
+        XCTAssertTrue(elapsed.waitForExistence(timeout: 5))
+        let atChapterStart = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0:20"), object: elapsed)
+        XCTAssertEqual(XCTWaiter.wait(for: [atChapterStart], timeout: 5), .completed)
+        app.buttons["Play"].tap()
+        XCTAssertTrue(app.buttons["Pause"].exists)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value IN %@", (21...25).map { "0:\($0)" }), object: elapsed)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed)
+        let beforeHome = try originalMediaSeconds(elapsed)
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        Thread.sleep(forTimeInterval: 8)
+        app.activate()
+        XCTAssertTrue(elapsed.waitForExistence(timeout: 5))
+        let afterHome = try originalMediaSeconds(elapsed)
+        XCTAssertGreaterThanOrEqual(afterHome - beforeHome, 7, "Original media time should advance while the app is on Home.")
+        let pause = app.buttons["Pause"]
+        XCTAssertTrue(pause.exists)
+        pause.tap()
+        XCTAssertTrue(app.buttons["Play"].exists)
+        let paused = try originalMediaSeconds(elapsed)
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Listen"].tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 10))
+        XCTAssertEqual(try originalMediaSeconds(elapsed), paused)
+        #else
+        throw XCTSkip("Requires the generated-fixture simulator.")
+        #endif
+    }
+
+    @MainActor private func originalMediaSeconds(_ elapsed: XCUIElement) throws -> Int {
+        let label = try XCTUnwrap(elapsed.value as? String)
+        let parts = label.split(separator: ":").compactMap { Int($0) }
+        XCTAssertEqual(parts.count, 2, "Expected the generated one-minute fixture's elapsed time.")
+        return parts.reduce(0) { $0 * 60 + $1 }
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {

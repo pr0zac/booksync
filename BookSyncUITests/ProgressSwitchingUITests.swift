@@ -126,7 +126,10 @@ final class ProgressSwitchingUITests: XCTestCase {
         app.terminate()
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
-        XCTAssertTrue(row.waitForExistence(timeout: 18))
+        let library = app.collectionViews.firstMatch
+        XCTAssertTrue(library.waitForExistence(timeout: 18))
+        for _ in 0..<5 where !row.isHittable { library.swipeUp() }
+        XCTAssertTrue(row.isHittable)
         row.tap()
         app.buttons["Read"].tap()
         XCTAssertTrue(listen.waitForExistence(timeout: 12))

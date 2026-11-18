@@ -1,7 +1,9 @@
+import AVFoundation
 import BookSyncAlignment
 import BookSyncAudio
 import BookSyncStorage
 import Foundation
+import MediaPlayer
 import Testing
 @testable import BookSync
 
@@ -122,6 +124,126 @@ private final class PlayerFixtureToken {}
             for _ in 0..<100 where model.startingPlayback { try await Task.sleep(for: .milliseconds(10)) }
             #expect(!model.playing && model.message != nil && abs(model.time - 20) < 0.1)
         }, session: session)
+    }
+
+    @Test func remoteCommandsPublishConfirmedTimeAndRespectHandoff() async throws {
+        let controls = NowPlayingController.shared
+        let info = MPNowPlayingInfoCenter.default()
+        try await withPlayer { _, _, old, gate in
+            old.togglePlayback()
+            try await waitForPlayback(old)
+            let previousOwner = try #require(controls.owner)
+            #expect(info.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String == "Timeline")
+            #expect(info.nowPlayingInfo?[MPMediaItemPropertyPlaybackDuration] as? Double == 60)
+            #expect(controls.perform(.pause, for: previousOwner))
+            #expect(!old.playing)
+            #expect(info.nowPlayingInfo?[MPNowPlayingInfoPropertyPlaybackRate] as? Double == 0)
+            try #require(abs((info.nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double ?? -1) - old.time) < 0.1)
+
+            old.beforeSeekDelivery = { await gate.hold() }
+            #expect(controls.perform(.seek(42), for: previousOwner))
+            try await gate.waitForCount(1)
+            #expect(!controls.perform(.play, for: previousOwner))
+            #expect(!controls.perform(.toggle, for: previousOwner))
+            #expect((info.nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double ?? 100) < 25)
+            gate.waiting.removeLast().resume()
+            for _ in 0..<100 where old.seeking { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(abs((info.nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double ?? -1) - 42) < 0.1)
+            #expect(controls.perform(.skip(-15), for: previousOwner))
+            try await gate.waitForCount(1)
+            gate.waiting.removeLast().resume()
+            for _ in 0..<100 where old.seeking { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(abs(old.time - 27) < 0.1)
+
+            try await withPlayer { _, _, new, _ in
+                new.togglePlayback()
+                try await waitForPlayback(new)
+                let currentOwner = try #require(controls.owner)
+                #expect(currentOwner != previousOwner)
+                #expect(!controls.perform(.play, for: previousOwner))
+                await old.close()
+                #expect(controls.owner == currentOwner && new.playing && !old.playing)
+            }
+            #expect(controls.owner == nil && info.nowPlayingInfo == nil)
+        }
+    }
+
+    @Test func routeRemovalInvalidatesAlreadyAdmittedRemotePlay() async throws {
+        try await withPlayer { _, _, model, _ in
+            model.togglePlayback()
+            try await waitForPlayback(model)
+            model.pause()
+            let controls = NowPlayingController.shared
+            let owner = try #require(controls.owner)
+            let queued = try #require(await Task.detached { controls.admit(.play, for: owner) }.value)
+            let session = AVAudioSession.sharedInstance()
+            NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification, object: session,
+                userInfo: [AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue])
+            let accepted = queued()
+            #expect(!accepted)
+            #expect(!model.startingPlayback && !model.playing)
+            #expect(controls.perform(.play, for: owner))
+            try await waitForPlayback(model)
+        }
+    }
+
+    @Test func routeRemovalInvalidatesToggleAdmittedDuringNativePause() async throws {
+        try await withPlayer { _, _, model, _ in
+            model.togglePlayback()
+            try await waitForPlayback(model)
+            let controls = NowPlayingController.shared
+            let owner = try #require(controls.owner)
+            let previousCallback = model.player.onChange
+            var admittedDuringPause: (@MainActor @Sendable () -> Bool)?
+            model.player.onChange = {
+                previousCallback?()
+                if !model.player.playing { admittedDuringPause = controls.admit(.toggle, for: owner) }
+            }
+            let session = AVAudioSession.sharedInstance()
+            NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification, object: session,
+                userInfo: [AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue])
+            model.player.onChange = previousCallback
+            let queued = try #require(admittedDuringPause)
+            let accepted = queued()
+            #expect(!accepted)
+            #expect(!model.playing && !model.startingPlayback)
+            #expect(controls.perform(.play, for: owner))
+            try await waitForPlayback(model)
+        }
+    }
+
+    @Test func routeRemovalWhileStartingDisarmsPlayAndRequiresExplicitRestart() async throws {
+        let gate = SeekGate()
+        let session = ForegroundAudioSession { active in
+            let result = try await ForegroundAudioSession.apply(active: active)
+            if active { await gate.hold() }
+            return result
+        }
+        try await withPlayer({ repository, record, model, _ in
+            model.togglePlayback()
+            try await gate.waitForCount(1)
+            let center = NotificationCenter.default
+            let object = AVAudioSession.sharedInstance()
+            func postRoute(_ reason: AVAudioSession.RouteChangeReason) {
+                center.post(name: AVAudioSession.routeChangeNotification, object: object,
+                            userInfo: [AVAudioSessionRouteChangeReasonKey: reason.rawValue])
+            }
+            postRoute(.oldDeviceUnavailable)
+            postRoute(.newDeviceAvailable)
+            gate.waiting.removeLast().resume()
+            await session.waitForTransitions()
+            #expect(!model.playing && !model.startingPlayback)
+            #expect(abs((try await repository.load(record.id).session.audioTime ?? -1) - 20) < 0.1)
+            model.togglePlayback()
+            try await gate.waitForCount(1)
+            gate.waiting.removeLast().resume()
+            try await waitForPlayback(model)
+        }, session: session)
+    }
+
+    private func waitForPlayback(_ model: IndependentUseModel) async throws {
+        for _ in 0..<150 where !model.playing { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(model.playing)
     }
 
     @Test func legacyBackgroundFallbackActivatesAndDeactivatesRealSession() async throws {

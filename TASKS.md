@@ -1581,13 +1581,20 @@ the parked Python controller investigation is required by this sequence.
 
 ## Milestone 4 — Device behavior and data lifecycle
 
-- [ ] **T14 — Complete background audio and interruption handling**
+- [x] **T14 — Complete background audio and interruption handling**
+  - Verification. The reviewed signed build passed five focused simulator
+    interruption and command checks. On iPhone 15 Pro (iOS 27.2.1), the owner
+    confirmed that narration continued while locked, Lock Screen controls worked,
+    and the Reader caught up after unlock. Headphone removal and a system
+    interruption both left playback paused until explicit Play. The owner did
+    not identify the headphone route. See [device playback](docs/reports/device-playback.md)
+    for physical results, scope limits, and the baseline accessibility finding.
   - Depends on: T10, T11, T12. Covers: R04, R07; A07.
-  - Planned files: `BookSync/Audio/AudioSessionController.swift`,
-    `BookSync/Audio/NowPlayingController.swift`, `docs/reports/device-playback.md`.
-  - [ ] Configure audible background playback, Now Playing metadata and remote
+  - Implementation: existing player and shared session, app-only audio mode, and
+    `BookSync/Features/Player/NowPlayingController.swift`.
+  - [x] Configure audible background playback, Now Playing metadata and remote
     commands; route their events through the same authoritative coordinator.
-  - [ ] Handle screen lock, phone/system interruption, route changes, headphone
+  - [x] Handle screen lock, phone/system interruption, route changes, headphone
     removal, foreground restoration, and paused-session behavior.
   - Acceptance: device checks with wired/Bluetooth routes where available preserve
     time/highlight; headphone removal pauses and interruptions do not cause an

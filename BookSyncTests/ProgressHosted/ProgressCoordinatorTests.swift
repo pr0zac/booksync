@@ -1,4 +1,5 @@
 #if DEBUG
+import AVFoundation
 import BookSyncAlignment
 import BookSyncCore
 import BookSyncStorage
@@ -86,6 +87,76 @@ private final class ProgressBundleToken {}
             try #require(abs(model.time - 33) < 0.02)
             #expect(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" },
                     "The trusted Homecoming heading should be highlighted in the visible reader")
+        }
+    }
+
+    @Test func routeRemovalBeforeFirstMappedSeekDeliveryCancelsPlaybackIntent() async throws {
+        try await withReader { model, _, _ in
+            await model.adopt(.reading)
+            var delivery: CheckedContinuation<Void, Never>?
+            model.beforeSeekDelivery = { await withCheckedContinuation { delivery = $0 } }
+            defer {
+                model.beforeSeekDelivery = nil
+                delivery?.resume()
+            }
+            let listen = model.requestListen(expand: false)
+            try #require(try await waitForReaderState { delivery != nil })
+            try #require(model.pendingListen && model.seeking && !model.startingPlayback)
+            let session = AVAudioSession.sharedInstance()
+            NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification, object: session,
+                userInfo: [AVAudioSessionRouteChangeReasonKey: AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue])
+            #expect(!model.pendingListen)
+            let finish = try #require(delivery)
+            delivery = nil
+            finish.resume()
+            await listen.value
+            #expect(!model.playing && !model.startingPlayback && !model.seeking)
+        }
+    }
+
+    @Test func routeRemovalDuringBackgroundRemoteSeekPausesAndRestoresTheVisibleSentence() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            let reader = try #require(model.navigator)
+            try #require(await model.seekAudio(to: 10)?.value == true)
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "|River Walk" })
+            model.togglePlayback()
+            try #require(try await waitForReaderState { model.playing })
+            model.setSceneActive(false)
+            let controls = NowPlayingController.shared
+            let owner = try #require(controls.owner)
+            var delivery: CheckedContinuation<Void, Never>?
+            model.beforeSeekDelivery = { await withCheckedContinuation { delivery = $0 } }
+            defer {
+                model.beforeSeekDelivery = nil
+                delivery?.resume()
+            }
+
+            try #require(controls.perform(.seek(33), for: owner))
+            try #require(try await waitForReaderState { delivery != nil })
+            #expect(model.pendingListen && model.seeking)
+            let session = AVAudioSession.sharedInstance()
+            // Simulate notification delivery while the native seek result is held.
+            for reason in [AVAudioSession.RouteChangeReason.oldDeviceUnavailable, .newDeviceAvailable] {
+                NotificationCenter.default.post(name: AVAudioSession.routeChangeNotification, object: session,
+                    userInfo: [AVAudioSessionRouteChangeReasonKey: reason.rawValue])
+            }
+            #expect(!model.pendingListen && !model.startingPlayback)
+            let finish = try #require(delivery)
+            delivery = nil
+            finish.resume()
+            try #require(try await waitForReaderState { !model.seeking && abs(model.time - 33) < 0.02 })
+            #expect(!model.playing)
+            #expect(try await waitForReaderState { await cachedHighlightsAreClear(in: reader) })
+            #expect(reader.currentLocation?.href.string.hasSuffix("one.xhtml") == true)
+            #expect(await model.writer?.flush() == true)
+            #expect(abs((try await repository.load(record.id).session.audioTime ?? 0) - 33) < 0.02)
+
+            model.setSceneActive(true)
+            try #require(try await waitForReaderState { await visibleHighlight(in: reader) == "home|Homecoming" })
+            await model.requestRead().value
+            #expect(model.coordinator?.progress.authority == .reading)
+            #expect(!controls.perform(.play, for: owner) && !model.playing)
         }
     }
 
@@ -968,6 +1039,31 @@ private final class ProgressBundleToken {}
             let after = try await repository.load(record.id).session
             #expect(after == current.session)
             #expect(model.player.position == 29.5 && !model.playing && model.coordinator?.progress.authority == .listening)
+        }
+    }
+
+    @Test func backgroundingPausedAudioDoesNotOverwriteAPendingMatchedRead() async throws {
+        try await withReader { model, repository, record in
+            await model.adopt(.reading)
+            try #require(await model.seekAudio(to: 29.5)?.value == true)
+            await model.requestRead().value
+            let choice = try #require(model.unavailableSwitch)
+            try #require(!model.playing && model.coordinator?.progress.authority == .listening)
+            var writing: CheckedContinuation<Void, Never>?
+            defer { writing?.resume() }
+            model.beforeNextSessionWrite { await withCheckedContinuation { writing = $0 } }
+            let recovery = try #require(model.useMatchedPassage(choice))
+            try #require(try await waitForReaderState { writing != nil })
+            model.setSceneActive(false)
+            let finish = try #require(writing)
+            writing = nil
+            finish.resume()
+            await recovery.value
+            #expect(await model.writer?.flush() == true)
+            let saved = try await repository.load(record.id).session
+            #expect(!model.writingFailed && model.coordinator?.progress.authority == .reading)
+            #expect(saved.mode == "reading" && saved.sourceAnchor == choice.nearby?.sentence)
+            #expect(saved.audioTime == 29.5 && !model.playing)
         }
     }
 

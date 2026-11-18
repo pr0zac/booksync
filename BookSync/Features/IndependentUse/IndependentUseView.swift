@@ -30,8 +30,11 @@ struct IndependentUseView: View {
         #if DEBUG
         .preferredColorScheme(mode == .listening && CommandLine.arguments.contains("--player-review-dark") ? .dark : nil)
         #endif
-        .task { await model.open() }
+        .task {
+            model.setSceneActive(scenePhase == .active)
+            await model.open()
+        }
         .onDisappear { model.beginClose() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { model.pause() } }
+        .onChange(of: scenePhase) { _, phase in model.setSceneActive(phase == .active) }
     }
 }

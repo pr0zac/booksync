@@ -50,6 +50,34 @@ import Foundation
 
     func waitForTransitions() async { _ = await tail?.value }
 
+    static func observeSystemPauses(_ pause: @escaping @MainActor @Sendable () -> Void) -> [NSObjectProtocol] {
+        let center = NotificationCenter.default
+        let session = AVAudioSession.sharedInstance()
+        let interruption: NSObjectProtocol
+        if #available(iOS 27, *) {
+            interruption = center.addObserver(forName: AVAudioSession.didBecomeInactiveNotification,
+                                              object: session, queue: .main) { note in
+                guard let context = note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext,
+                      context.source == .system else { return }
+                MainActor.assumeIsolated { pause() }
+            }
+        } else {
+            interruption = center.addObserver(forName: AVAudioSession.interruptionNotification,
+                                              object: session, queue: .main) { note in
+                guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ==
+                      AVAudioSession.InterruptionType.began.rawValue else { return }
+                MainActor.assumeIsolated { pause() }
+            }
+        }
+        let route = center.addObserver(forName: AVAudioSession.routeChangeNotification,
+                                       object: session, queue: .main) { note in
+            guard note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ==
+                  AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            MainActor.assumeIsolated { pause() }
+        }
+        return [interruption, route]
+    }
+
     private nonisolated static let legacyQueue = DispatchQueue(label: "BookSync.foregroundAudioSession")
 
     nonisolated static func apply(active: Bool, forceLegacy: Bool = false) async throws -> Bool {

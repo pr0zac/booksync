@@ -29,7 +29,13 @@ final class IndependentUseModel: ObservableObject {
     private let id: UUID
     let mode: IndependentUseMode
     let experimental: Bool
-    @Published var coordinator: ProgressCoordinator?
+    @Published var coordinator: ProgressCoordinator? {
+        didSet {
+            if oldValue?.progress.authority == .listening && coordinator?.progress.authority != .listening {
+                clearNowPlaying()
+            }
+        }
+    }
     @Published var fullPlayer = false {
         didSet {
             guard fullPlayer != oldValue else { return }
@@ -40,7 +46,11 @@ final class IndependentUseModel: ObservableObject {
     @Published var unavailableSwitch: UnavailableSwitch?
     @Published var pendingListen = false
     @Published var switchingReader = false {
-        didSet { if switchingReader != oldValue { reconcileNarration() } }
+        didSet {
+            guard switchingReader != oldValue else { return }
+            refreshRemoteCommands()
+            reconcileNarration()
+        }
     }
     @Published var independentMode: IndependentUseMode?
     let detailsEntryIntent: UUID
@@ -94,9 +104,12 @@ final class IndependentUseModel: ObservableObject {
     private var seekTask: Task<Bool, Never>?
     private var seekToken = UUID()
     private var seekTarget: Double?
-    private var notifications: [NSObjectProtocol] = []
+    private let nowPlaying = NowPlayingController.shared
+    private var nowPlayingOwner: UUID?
+    private var audioAuthor: String?
     private var generation = UUID()
     private let audioSession: ForegroundAudioSession
+    private var audioSessionObservers: [NSObjectProtocol] = []
     private var playIntent: UUID?
     private var sessionAcquired = false
     var seekSucceeded = true
@@ -148,6 +161,7 @@ final class IndependentUseModel: ObservableObject {
                     self.failedSwitchIntent = self.switchIntent
                     self.invalidateSwitch()
                     self.stopTransport()
+                    self.clearNowPlaying()
                     self.reconcileNarration()
                 }
                 self.message = "Unable to save position. Reopen this book to try again."
@@ -211,6 +225,7 @@ final class IndependentUseModel: ObservableObject {
         guard generation == token, !Task.isCancelled else { return }
         guard player.position != nil else { throw AudioPlayer.Failure.unavailable }
         audioTitle = record.title
+        audioAuthor = record.author
         duration = player.duration
         audioReady = true; canSampleAudio = true
         readPlayerState()
@@ -223,7 +238,12 @@ final class IndependentUseModel: ObservableObject {
             guard let self, self.generation == token else { return }
             self.pause()
         }
-        installAudioSessionObservers()
+        audioSessionObservers = ForegroundAudioSession.observeSystemPauses { [weak self] in
+            guard let self, self.generation == token else { return }
+            if self.playIntent != nil || self.pendingListen { self.pause() }
+            // Discard remote starts admitted before the safety pause settled.
+            if let owner = self.nowPlayingOwner { self.nowPlaying.invalidateQueuedCommands(for: owner) }
+        }
     }
 
     private func configureReader(_ session: PublicationSession, snapshot: SessionSnapshot) throws {
@@ -626,24 +646,34 @@ final class IndependentUseModel: ObservableObject {
             return await session.turnPage(forward: forward, in: navigator)
         }
     }
+    var canTogglePlayback: Bool { !seeking || playing || startingPlayback || pendingListen }
+
     func togglePlayback() {
-        guard audioReady, closingTask == nil else { return }
+        guard audioReady, closingTask == nil, canTogglePlayback else { return }
         if playIntent != nil || pendingListen { pause(); return }
         if coordinator != nil { requestListen(expand: false); return }
         startTransport()
     }
 
     func startTransport() {
-        guard playIntent == nil, !seeking, canSampleAudio else { return }
+        guard !seeking, canSampleAudio else { return }
+        if playIntent != nil { startPlaybackIfReady(); return }
+        if nowPlayingOwner == nil || nowPlayingOwner != nowPlaying.owner {
+            nowPlayingOwner = nowPlaying.claim { [weak self] action in self?.handleRemoteCommand(action) ?? false }
+        }
         let intent = UUID()
         playIntent = intent; startingPlayback = true
-        let acquisition = audioSession.acquire(for: intent) { [weak self] in self?.pause() }
+        let acquisition = audioSession.acquire(for: intent) { [weak self] in
+            self?.pause()
+            self?.clearNowPlaying()
+        }
         if time >= duration - 0.05 && coordinator == nil { seekAudio(to: 0) }
         Task { [weak self] in
             let acquired = await acquisition.value
             guard let self, self.playIntent == intent else { return }
             guard acquired else {
                 self.pause()
+                self.clearNowPlaying()
                 self.message = self.activationFailure
                 return
             }
@@ -657,14 +687,16 @@ final class IndependentUseModel: ObservableObject {
         guard playIntent != nil, sessionAcquired, audioReady, !seeking, canSampleAudio, closingTask == nil else { return }
         startingPlayback = false
         if !player.playing { player.play() }
-        guard player.playing, periodicSave == nil else { return }
+        guard player.playing else { return }
+        publishNowPlaying()
+        guard periodicSave == nil else { return }
         periodicSave = Task { [weak self] in
             let clock = ContinuousClock()
             var deadline = clock.now + .seconds(4)
             while !Task.isCancelled {
                 do { try await clock.sleep(until: deadline) } catch { return }
-                guard let self, self.playing, !Task.isCancelled else { return }
-                if !self.seeking { self.saveAudio() }
+                guard let self, self.playIntent != nil, !Task.isCancelled else { return }
+                if self.playing && !self.seeking { self.saveAudio() }
                 deadline += .seconds(4)
                 if deadline < clock.now { deadline = clock.now + .seconds(4) }
             }
@@ -737,6 +769,12 @@ final class IndependentUseModel: ObservableObject {
         }
     }
 
+    func setSceneActive(_ active: Bool) {
+        setReaderSceneActive(active)
+        if active { publishNowPlaying() }
+        else if playing && !seeking { saveAudio() }
+    }
+
     func setReaderSceneActive(_ active: Bool) {
         guard active != readerSceneActive else { return }
         readerSceneActive = active
@@ -774,6 +812,7 @@ final class IndependentUseModel: ObservableObject {
         playIntent = nil; sessionAcquired = false; startingPlayback = false
         periodicSave?.cancel(); periodicSave = nil
         player.pause(); playing = false
+        publishNowPlaying()
         if let intent, let release = audioSession.release(intent) {
             let token = generation
             Task { [weak self] in
@@ -820,6 +859,7 @@ final class IndependentUseModel: ObservableObject {
         playerPreferences.save(rate: rate)
         player.setRate(rate)
         updateRateNotice(preferred: rate)
+        publishNowPlaying()
     }
 
     @discardableResult func skipAudio(_ seconds: Double) -> Task<Bool, Never>? {
@@ -837,6 +877,7 @@ final class IndependentUseModel: ObservableObject {
         let token = UUID(), intent = switchIntent
         if canSampleAudio, let baseline = player.position { time = baseline }
         seekToken = token; seekTarget = target; seeking = true; canSampleAudio = false; seekSucceeded = false
+        publishNowPlaying()
         reconcileNarration()
         let nativeSeek = player.beginSeek(to: target)
         seekTask?.cancel()
@@ -857,6 +898,7 @@ final class IndependentUseModel: ObservableObject {
             }
             if message == seekFailure { message = nil }
             canSampleAudio = true; seekSucceeded = true; time = value
+            publishNowPlaying()
             if let revision {
                 let effects = coordinator?.handle(.seekCompleted(revision: revision, success: true, actualTime: value)) ?? []
                 if coordinator?.progress.revision != revision { coordinator?.handle(.audioPosition(value)) }
@@ -891,22 +933,58 @@ final class IndependentUseModel: ObservableObject {
             }
         } else { pause() }
         audioReady = false
+        clearNowPlaying()
         reconcileNarration()
         message = "Playback failed. Reopen the audiobook or import a playable copy."
     }
 
-    private func installAudioSessionObservers() {
-        let token = generation
-        let center = NotificationCenter.default
-        notifications.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
-            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt, raw == AVAudioSession.InterruptionType.began.rawValue else { return }
-            Task { @MainActor in guard let self, self.generation == token else { return }; self.pause() }
-        })
-        notifications.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] note in
-            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt, raw == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-            Task { @MainActor in guard let self, self.generation == token else { return }; self.pause() }
-        })
+    private func publishNowPlaying() {
+        guard let owner = nowPlayingOwner, let elapsed = confirmedTime else { return }
+        refreshRemoteCommands()
+        nowPlaying.publish(for: owner, title: audioTitle, author: audioAuthor, duration: duration,
+                           elapsed: elapsed, rate: player.playing && !seeking ? player.rate : 0)
     }
+
+    private func clearNowPlaying() {
+        if let owner = nowPlayingOwner { nowPlaying.clear(for: owner) }
+        nowPlayingOwner = nil
+    }
+
+    private var canHandleRemoteCommands: Bool {
+        guard audioReady, closeDeadline == nil, !switchingReader else { return false }
+        if let coordinator {
+            return coordinator.adopted && coordinator.progress.authority == .listening && !writingFailed
+        }
+        return (independentMode ?? mode) == .listening
+    }
+
+    private func refreshRemoteCommands() {
+        guard let owner = nowPlayingOwner else { return }
+        nowPlaying.setAvailability(for: owner, controls: canHandleRemoteCommands, playToggle: canTogglePlayback)
+    }
+
+    private func handleRemoteCommand(_ action: NowPlayingController.Action) -> Bool {
+        guard canHandleRemoteCommands else { return false }
+        switch action {
+        case .play:
+            guard canTogglePlayback else { return false }
+            if playIntent == nil && !pendingListen { togglePlayback() }
+        case .pause:
+            if playIntent != nil || pendingListen { pause() }
+        case .toggle:
+            guard canTogglePlayback else { return false }
+            togglePlayback()
+        case .skip(let seconds):
+            return skipAudio(seconds) != nil
+        case .seek(let seconds):
+            return seekAudio(to: seconds) != nil
+        case .rate(let rate):
+            guard AudioPlayer.rates.contains(rate) else { return false }
+            setPlaybackRate(rate)
+        }
+        return true
+    }
+
     // Called synchronously by onDisappear, before another destination can open.
     @discardableResult func beginClose() -> Task<Bool, Never> {
         if let closingTask { return closingTask }
@@ -923,7 +1001,9 @@ final class IndependentUseModel: ObservableObject {
             stopTransport()
             persistProgress()
         } else { pause() }
-        notifications.forEach(NotificationCenter.default.removeObserver); notifications.removeAll()
+        clearNowPlaying()
+        audioSessionObservers.forEach(NotificationCenter.default.removeObserver)
+        audioSessionObservers.removeAll()
         player.onChange = nil; player.onFailure = nil; player.onEnd = nil
         // Cancel an in-progress open immediately. An accepted seek can still
         // supply its actual result within this destination's close deadline.

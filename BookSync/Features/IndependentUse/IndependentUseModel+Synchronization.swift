@@ -375,7 +375,6 @@ extension IndependentUseModel {
         guard coordinator?.adopted == true, !writingFailed else { return nil }
         let resume = playing || pendingListen || startingPlayback
         invalidateSwitch()
-        stopTransport()
         if coordinator?.progress.authority == .reading {
             // The user selected an explicit original-media position in the transport.
             guard let actual = confirmedTime else { return nil }
@@ -383,6 +382,9 @@ extension IndependentUseModel {
         }
         let effects = coordinator?.handle(.audioSeek(time: target, resumePlaying: resume)) ?? []
         guard case let .seek(time, revision) = effects.first else { return nil }
+        // The player stays paused until the native seek and its ordered save
+        // complete. An existing audio-session lease spans the short seek.
+        player.pause()
         supersedeReaderWorkForAudioSeek()
         pendingListen = resume
         persistProgress()

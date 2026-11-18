@@ -64,16 +64,12 @@ struct BookSessionView: View {
         .navigationTitle(model.fullPlayer ? "Listen" : "Read")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            model.setReaderSceneActive(scenePhase == .active)
-            if scenePhase != .active { model.pause() }
+            model.setSceneActive(scenePhase == .active)
             await model.open()
             await model.enterFromDetails()
         }
         .onDisappear { model.beginClose() }
-        .onChange(of: scenePhase) { _, phase in
-            model.setReaderSceneActive(phase == .active)
-            if phase != .active { model.pause() }
-        }
+        .onChange(of: scenePhase) { _, phase in model.setSceneActive(phase == .active) }
         .onChange(of: model.unavailableSwitch) { _, target in showGapChoice = target != nil }
         .alert("Synchronization is unavailable at this position.", isPresented: $showGapChoice,
                presenting: model.unavailableSwitch) { request in

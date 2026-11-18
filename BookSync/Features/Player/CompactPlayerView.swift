@@ -30,7 +30,7 @@ struct PlayerTransport: View {
             Button { model.skipAudio(-15) } label: { Label("Back 15 seconds", systemImage: "gobackward.15") }
             Button { model.togglePlayback() } label: {
                 Label(model.playing || model.startingPlayback || model.pendingListen ? "Pause" : "Play", systemImage: model.playing || model.startingPlayback || model.pendingListen ? "pause.fill" : "play.fill")
-            }.disabled(model.seeking && !model.playing && !model.startingPlayback && !model.pendingListen)
+            }.disabled(!model.canTogglePlayback)
             Button { model.skipAudio(15) } label: { Label("Forward 15 seconds", systemImage: "goforward.15") }
         }
         .labelStyle(.iconOnly).font(.title2)
