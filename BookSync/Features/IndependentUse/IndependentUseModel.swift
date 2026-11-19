@@ -58,7 +58,7 @@ final class IndependentUseModel: ObservableObject {
     @Published var independentMode: IndependentUseMode?
     let detailsEntryIntent: UUID
     var switchIntent: UUID
-    var readerMounted = false
+    @Published private(set) var readerMounted = false
     private let narrationFollower = NarrationFollower()
     private var readerSceneActive = true
     private(set) var refreshingReaderLayout = false

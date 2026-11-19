@@ -45,10 +45,14 @@ struct BookSessionView: View {
                 }
                 if canUseBook && model.coordinator?.adopted == false {
                     VStack(spacing: 16) {
-                        Text("Where would you like to start?").font(.headline)
-                        Text("Choose the saved reading or listening position for synchronized use.")
-                        Button("Use reading position") { Task { await model.adopt(.reading) } }
-                        Button("Use listening position") { Task { await model.adopt(.listening) } }
+                        if model.readerMounted {
+                            Text("Where would you like to start?").font(.headline)
+                            Text("Choose the saved reading or listening position for synchronized use.")
+                            Button("Use reading position") { Task { await model.adopt(.reading) } }
+                            Button("Use listening position") { Task { await model.adopt(.listening) } }
+                        } else {
+                            ProgressView("Restoring the saved reading position…")
+                        }
                     }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
             }

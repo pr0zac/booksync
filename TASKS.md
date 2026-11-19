@@ -1707,7 +1707,17 @@ the parked Python controller investigation is required by this sequence.
     nearby choices and preserving raw positions. The signed build installed,
     and the owner confirmed direct opening of Oz on the iPhone. An additional
     simulator UI run stopped at the reading-position chooser on both the
-    baseline and updated build. That chooser issue remains in T18 verification.
+    baseline and updated build. T18C tracks the separate chooser failure.
+
+- [x] **T18C — Show the starting-position chooser after reader restoration**
+  - Depends on: T18B. Covers: R06 and A03/A06/A08 simulator regressions.
+  - Show progress while the EPUB's initial restoration is active. Then offer
+    both starting positions so the chooser cannot accept a premature tap.
+  - Evidence: reproduced the missed tap and traced the five-second timeout on
+    the iPhone 18 Pro Max simulator. After the fix, all four focused UI tests
+    passed on the iPhone 18 Pro simulator with no failures or skips. The
+    [T18C report](docs/reports/t18c-simulator-reader.md) records the earlier
+    failures and the reused Pro Max's separate WebKit loading failure.
 
 ## Deferred decisions
 
