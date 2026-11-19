@@ -1632,17 +1632,29 @@ the parked Python controller investigation is required by this sequence.
     continuation or a verified foreground fallback. Both must recover on return,
     and neither promises execution after force-quit.
 
-- [ ] **T17 — Finish accessibility, privacy, and offline checks**
+- [x] **T17 — Finish accessibility, privacy, and offline checks**
   - Depends on: T08–T16. Covers: R09, R08; A09, A12.
-  - Planned files: relevant feature screens, `BookSyncUITests/AccessibilityTests.swift`,
-    `docs/reports/privacy-accessibility.md`.
-  - [ ] Check VoiceOver control names/order, native Dynamic Type, EPUB sizing,
+  - Implementation: feature-screen contrast and accessibility adjustments,
+    `BookSyncUITests/AccessibilityTests.swift`, and the hosted publication test.
+  - Evidence: [T17 report](docs/reports/privacy-accessibility.md).
+    The owner confirmed offline preparation, reading, and playback with no
+    microphone prompt and reported the physical VoiceOver walkthrough worked.
+    Native simulator checks passed at standard and large text sizes. WebKit
+    blocked the generated remote resources and inline script. The owner saw the
+    highlight advance offline and confirmed the corrected offline Read switch
+    kept the same sentence visible. The saved position retained 82.9406 s and
+    matched the exact source anchor. Simulator checks covered highlight
+    replacement, failed targets, gaps, and both reproduced viewport changes.
+    The original intermittent within-sentence blink had no recorded position.
+  - [x] Check VoiceOver control names/order, native Dynamic Type, EPUB sizing,
     contrast, theme behavior, and non-color status cues; prevent narration-follow
     updates from repeatedly interrupting assistive technology.
-  - [ ] Audit permissions, logs, publication scripts/remote loads, scratch/backup
+  - [x] Audit permissions, logs, publication scripts/remote loads, scratch/backup
     policies, and dependencies. Confirm no microphone prompt in file-only use.
-  - [ ] Test missing-model offline errors, then airplane-mode full preparation and
+  - [x] Test missing-model offline errors, then airplane-mode full preparation and
     normal use after model installation. Verify no app content-upload path exists.
+    The native missing-asset check used the production provider on the Mac
+    with network access denied. The physical offline run used installed assets.
   - Acceptance: device checklist and corrective changes recorded; no private text
     in logs/fixtures and no content upload or remote EPUB fetch during normal use.
 
@@ -1658,6 +1670,8 @@ the parked Python controller investigation is required by this sequence.
     -> restart -> backward navigation -> deletion for MP3 and M4B pairs.
   - [ ] Verify all A01–A12 checks, including low space, mismatches, interruption,
     cancellation, storage corruption recovery, lock-screen audio, and layout changes.
+    Include a steady highlight spot check during offline narration and compare
+    any observed blink with the local map at the reported time.
   - [ ] Repeat the long-book benchmark in the integrated app. Report total wait,
     stage breakdown, time ratio, memory/disk, battery/thermals, conditions, and
     alignment quality separately. Seek owner feedback on the actual preparation

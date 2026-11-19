@@ -68,7 +68,7 @@ struct LibraryView: View {
                     ContentUnavailableView {
                         Label("No books yet", systemImage: "book")
                     } description: { Text("Pair an EPUB with its audiobook to keep your place.") }
-                    actions: { Button("Add Book") { adding = true }.buttonStyle(.borderedProminent).disabled(model.repository == nil) }
+                    actions: { Button("Add Book") { adding = true }.buttonStyle(.bordered).disabled(model.repository == nil) }
                 } else {
                     List(model.books) { book in
                         Button { selectedID = book.id } label: {
@@ -171,13 +171,13 @@ struct LibraryRow: View {
             BookCover(book: book, repository: repository)
             VStack(alignment: .leading, spacing: 4) {
                 Text(book.title).font(.headline)
-                if let author = book.author { Text(author).foregroundStyle(.secondary) }
+                if let author = book.author { Text(author) }
                 Label(needsAttention ? "Needs attention" : preparationStatus(book.job.status), systemImage: "clock").font(.caption)
-                Text(book.session.lastUsedAt.map { "\(book.session.mode.capitalized) · \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ((book.session.readerLocator != nil || book.session.audioTime != nil) ? "Saved position · Date unavailable" : "Not used yet")).font(.caption).foregroundStyle(.secondary)
-                if let chapter = book.session.readerChapter { Text(chapter).font(.caption).foregroundStyle(.secondary) }
-                if let progress = book.session.readerProgression { Text("Reading \(progress.formatted(.percent.precision(.fractionLength(0))))").font(.caption).foregroundStyle(.secondary) }
-                if let time = book.session.audioTime { Text("Listening \(Duration.seconds(time).formatted(.time(pattern: .hourMinuteSecond)))").font(.caption).foregroundStyle(.secondary) }
-                Text(storage.map { "Storage \(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))" } ?? "Storage unavailable").font(.caption).foregroundStyle(.secondary)
+                Text(book.session.lastUsedAt.map { "\(book.session.mode.capitalized) · \($0.formatted(date: .abbreviated, time: .omitted))" } ?? ((book.session.readerLocator != nil || book.session.audioTime != nil) ? "Saved position · Date unavailable" : "Not used yet")).font(.caption)
+                if let chapter = book.session.readerChapter { Text(chapter).font(.caption) }
+                if let progress = book.session.readerProgression { Text("Reading \(progress.formatted(.percent.precision(.fractionLength(0))))").font(.caption) }
+                if let time = book.session.audioTime { Text("Listening \(Duration.seconds(time).formatted(.time(pattern: .hourMinuteSecond)))").font(.caption) }
+                Text(storage.map { "Storage \(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))" } ?? "Storage unavailable").font(.caption)
             }
         }.padding(.vertical, 4)
         .task(id: book.revision) { storage = try? await repository.storageUsage(book.id) }

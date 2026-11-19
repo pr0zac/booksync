@@ -14,6 +14,49 @@ private final class FixtureBundleToken: NSObject {}
 @Suite(.serialized)
 @MainActor
 struct PublicationRenderingTests {
+    @Test("Rendered publication policy blocks remote resources and inline scripts")
+    func blocksRemoteResourcesInNavigator() async throws {
+        let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping3", withExtension: "epub"))
+        let document = try await PublicationSession.open(file: url)
+        let sentence = try #require(document.sentences.first)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let old = scene.windows.first(where: \.isKeyWindow), window = UIWindow(windowScene: scene)
+        let navigator = try document.makeNavigator()
+        window.rootViewController = navigator; window.makeKeyAndVisible()
+        defer { window.isHidden = true; old?.makeKeyAndVisible() }
+        try await document.go(to: sentence.id, in: navigator, origin: .restoration)
+
+        _ = try await javascript("""
+        (() => {
+          window.booksyncTestViolations = [];
+          document.addEventListener('securitypolicyviolation', event => {
+            window.booksyncTestViolations.push([event.effectiveDirective, event.blockedURI]);
+          });
+          const image = document.createElement('img');
+          image.src = 'https://example.invalid/booksync-test.png';
+          document.body.append(image);
+          const stylesheet = document.createElement('link');
+          stylesheet.rel = 'stylesheet';
+          stylesheet.href = 'https://example.invalid/booksync-test.css';
+          document.head.append(stylesheet);
+          const script = document.createElement('script');
+          script.textContent = 'window.booksyncTestScriptRan = true;';
+          document.body.append(script);
+          return true;
+        })()
+        """, in: navigator)
+        try await waitUntil("""
+        (() => {
+          const violations = window.booksyncTestViolations;
+          const blockedRemote = prefix => violations.some(([directive, uri]) =>
+            directive.startsWith(prefix) && uri.startsWith('https://example.invalid'));
+          return blockedRemote('img-src') && blockedRemote('style-src') &&
+            violations.some(([directive, uri]) => directive.startsWith('script-src') && uri === 'inline');
+        })()
+        """, in: navigator)
+        #expect(try await javascript("window.booksyncTestScriptRan === undefined", in: navigator) as? Bool == true)
+    }
+
     @Test("A superseded cached-view clear does not erase a newer highlight")
     func supersededCachedClear() async throws {
         let slow = WKWebView(), cached = WKWebView()
@@ -56,6 +99,59 @@ struct PublicationRenderingTests {
         let value = try #require(try await javascript(expected, in: navigator) as? [String: Any])
         #expect(value["ok"] as? Bool == true)
     }
+
+    @Test("Same-chapter narration replaces the visible range without first deleting it")
+    func sameChapterNarrationReplacesHighlight() async throws {
+        let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping3", withExtension: "epub"))
+        let document = try await PublicationSession.open(file: url)
+        let original = try #require(document.sentences.first { $0.originalText == "Repeat." })
+        let next = try #require(document.sentences.first {
+            $0.href == original.href && $0.source.start.cssSelector != original.source.start.cssSelector
+        })
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let old = scene.windows.first(where: \.isKeyWindow), window = UIWindow(windowScene: scene)
+        let navigator = try document.makeNavigator()
+        window.rootViewController = navigator; window.makeKeyAndVisible()
+        defer { window.isHidden = true; old?.makeKeyAndVisible() }
+        try await document.go(to: original.id, in: navigator, origin: .restoration)
+        #expect(try await javascript("CSS.highlights.has('booksync-current')", in: navigator) as? Bool == true)
+        _ = try await javascript("""
+        (() => {
+            const remove = CSS.highlights.delete.bind(CSS.highlights);
+            window.booksyncTestRemovedVisibleRange = false;
+            CSS.highlights.delete = key => {
+                if (key === 'booksync-current' && CSS.highlights.has(key)) window.booksyncTestRemovedVisibleRange = true;
+                return remove(key);
+            };
+            return true;
+        })()
+        """, in: navigator)
+
+        try await document.highlight(next.id, in: navigator, following: true)
+
+        let expected = try PreciseSentenceScript.make(sentence: next, scroll: false, follow: false, compareHighlight: true)
+        let result = try #require(try await javascript(expected, in: navigator) as? [String: Any])
+        #expect(result["ok"] as? Bool == true)
+        #expect(try await javascript("window.booksyncTestRemovedVisibleRange", in: navigator) as? Bool == false)
+
+        let selector = String(decoding: try JSONEncoder().encode(original.source.start.cssSelector), as: UTF8.self)
+        _ = try await javascript("document.querySelector(\(selector)).remove(); true;", in: navigator)
+        #expect(try await javascript("CSS.highlights.has('booksync-current')", in: navigator) as? Bool == true)
+        let unresolved = Task { try await document.highlight(original.id, in: navigator, following: true, timeout: .seconds(2)) }
+        defer { unresolved.cancel() }
+        var rangeCleared = false
+        for _ in 0..<20 {
+            if try await javascript("CSS.highlights.has('booksync-current')", in: navigator) as? Bool == false {
+                rangeCleared = true
+                break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        unresolved.cancel()
+        _ = try? await unresolved.value
+        #expect(rangeCleared, "An unresolved target must clear the previous highlight during the retry.")
+    }
+
     @Test("A same-resource highlight does not reset the page and can be cleared")
     func highlightWithoutFollowing() async throws {
         let url = try #require(Bundle(for: FixtureBundleToken.self).url(forResource: "SourceMapping3", withExtension: "epub"))

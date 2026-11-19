@@ -70,10 +70,16 @@ final class ProgressSwitchingUITests: XCTestCase {
         pause.tap()
         let previewTime = try XCTUnwrap(seconds())
         XCTAssertTrue((8..<26).contains(previewTime))
-        try choose("Homecoming", in: app, nested: false)
+        let nextPage = app.buttons["Next"]
         let returnToNarration = app.buttons["Return to narration"]
+        XCTAssertFalse(returnToNarration.exists)
+        XCTAssertTrue(nextPage.isHittable)
+        let originalPageBottom = nextPage.frame.midY
+        try choose("Homecoming", in: app, nested: false)
         XCTAssertTrue(returnToNarration.waitForExistence(timeout: 8))
         XCTAssertTrue(wait { self.renders("the river was still", in: app) })
+        XCTAssertEqual(nextPage.frame.midY, originalPageBottom, accuracy: 1,
+                       "Showing Return to narration must not shrink the reader viewport.")
         XCTAssertEqual(seconds(), previewTime)
         returnToNarration.tap()
         var restoredFrames = 0
@@ -82,10 +88,14 @@ final class ProgressSwitchingUITests: XCTestCase {
             restoredFrames = restored ? restoredFrames + 1 : 0
             return restoredFrames >= 2
         })
+        XCTAssertEqual(nextPage.frame.midY, originalPageBottom, accuracy: 1)
         XCTAssertEqual(seconds(), previewTime)
         capture("Returned to the unchanged narration position", app)
         app.buttons["Read"].tap()
+        XCTAssertEqual(nextPage.frame.midY, originalPageBottom, accuracy: 1,
+                       "Opening Read from the compact player must preserve the visible reader height.")
         XCTAssertTrue(listen.waitForExistence(timeout: 8))
+        XCTAssertEqual(nextPage.frame.midY, originalPageBottom, accuracy: 1)
         try choose("Homecoming", in: app, nested: false)
         listen.tap()
         XCTAssertTrue(pause.waitForExistence(timeout: 10))

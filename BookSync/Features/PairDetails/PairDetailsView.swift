@@ -60,32 +60,38 @@ struct PairDetailsView: View {
                         NavigationLink { destination(for: book, mode: .reading, repository: repository) } label: { Label("Read", systemImage: "book") }
                         NavigationLink { destination(for: book, mode: .listening, repository: repository) } label: { Label("Listen", systemImage: "headphones") }
                     }
-                    Section("Preparation") {
-                        LabeledContent("Status", value: library.needsAttention(id) ? "Needs attention" : preparationStatus(book.job.status))
-                        LabeledContent("Synchronization", value: library.needsAttention(id) ? "Needs attention" : timingStatus(book))
+                    Section {
+                        BookValueRow("Status", value: library.needsAttention(id) ? "Needs attention" : preparationStatus(book.job.status))
+                        BookValueRow("Synchronization", value: library.needsAttention(id) ? "Needs attention" : timingStatus(book))
                         if book.job.status == "readyWithGaps" && !library.needsAttention(id) {
                             Text("Reading and listening sync where passages match. In a gap, you can keep your place or open the other format at its saved position.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote)
                         } else if book.job.status == "needsAttention" {
                             Text("BookSync found no reliable matches. Check that the EPUB and unabridged audiobook contain the same text. If you chose a different edition, add a pair with the matching files.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote)
                         }
                         NavigationLink("Preparation and retry") { PreparationView(book: book, model: preparation) { await library.refresh() } }
+                    } header: {
+                        Text("Preparation").foregroundStyle(.primary)
                     }
-                    Section("Saved positions") {
-                        LabeledContent("Last used", value: book.session.lastUsedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unavailable")
-                        LabeledContent("Mode", value: book.session.lastUsedAt == nil ? "Unavailable" : book.session.mode.capitalized)
-                        LabeledContent("Reading", value: book.session.readerProgression.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "Unavailable")
-                        if let chapter = book.session.readerChapter { LabeledContent("Chapter", value: chapter) }
-                        LabeledContent("Listening", value: book.session.audioTime.map { Duration.seconds($0).formatted(.time(pattern: .hourMinuteSecond)) } ?? "Unavailable")
-                        Text(ProgressCoordinator.eligible(book) && !library.needsAttention(id) ? "Reading and listening use experimental timing where available." : "Reading and listening positions are saved independently.").font(.footnote).foregroundStyle(.secondary)
+                    Section {
+                        BookValueRow("Last used", value: book.session.lastUsedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "Unavailable")
+                        BookValueRow("Mode", value: book.session.lastUsedAt == nil ? "Unavailable" : book.session.mode.capitalized)
+                        BookValueRow("Reading", value: book.session.readerProgression.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "Unavailable")
+                        if let chapter = book.session.readerChapter { BookValueRow("Chapter", value: chapter) }
+                        BookValueRow("Listening", value: book.session.audioTime.map { Duration.seconds($0).formatted(.time(pattern: .hourMinuteSecond)) } ?? "Unavailable")
+                        Text(ProgressCoordinator.eligible(book) && !library.needsAttention(id) ? "Reading and listening use experimental timing where available." : "Reading and listening positions are saved independently.").font(.footnote)
+                    } header: {
+                        Text("Saved positions").foregroundStyle(.primary)
                     }
-                    Section("Storage") {
-                        if let storage { LabeledContent("App storage", value: ByteCountFormatter.string(fromByteCount: storage, countStyle: .file)) }
+                    Section {
+                        if let storage { BookValueRow("App storage", value: ByteCountFormatter.string(fromByteCount: storage, countStyle: .file)) }
                         else if storageFailed { Text("Storage usage is unavailable. Try again."); Button("Retry storage") { Task { await loadStorage() } } }
                         else { ProgressView("Calculating storage") }
                         Button("Delete Book", role: .destructive) { confirmDelete = true }.disabled(deleting)
-                        Text("Deleting removes the app's copies and preparation data. Your original files remain where you selected them. Existing device backups are not changed.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Deleting removes the app's copies and preparation data. Your original files remain where you selected them. Existing device backups are not changed.").font(.footnote)
+                    } header: {
+                        Text("Storage").foregroundStyle(.primary)
                     }
                 }.navigationTitle("Book Details")
                 .disabled(deleting)

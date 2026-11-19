@@ -12,8 +12,10 @@ struct FullPlayerView: View {
                 HStack(alignment: .top) {
                     Text(model.audioTitle).font(.title2.bold())
                     Spacer()
-                    Button(action: collapse) { Label("Collapse player", systemImage: "arrow.down.right.and.arrow.up.left") }
-                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                    Button(action: collapse) {
+                        Label("Collapse player", systemImage: "arrow.down.right.and.arrow.up.left")
+                            .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
                 }
                 VStack {
                     Slider(value: Binding(get: { draft ?? model.time }, set: { draft = $0 }), in: 0...model.duration) { editing in

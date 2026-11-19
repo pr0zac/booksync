@@ -137,16 +137,18 @@ struct PreparationView: View {
     }
     var body: some View {
         List {
-            Section("Experimental alignment") {
+            Section {
                 Text("Preparation can take a long time. Keep BookSync open and consider connecting power. Synchronization may have gaps.")
-                LabeledContent("Status", value: status(book.job.status))
-                LabeledContent("Stage", value: stage(book.job.stage, status: book.job.status))
+                BookValueRow("Status", value: status(book.job.status))
+                BookValueRow("Stage", value: stage(book.job.stage, status: book.job.status))
                 if let total = book.job.totalWindows {
-                    LabeledContent("Audio processed", value: "\(Int(min(book.duration, Double(book.job.completedWindows) * 300))) of \(Int(book.duration)) seconds")
+                    BookValueRow("Audio processed", value: "\(Int(min(book.duration, Double(book.job.completedWindows) * 300))) of \(Int(book.duration)) seconds")
                     ProgressView(value: Double(book.job.completedWindows), total: Double(max(1, total)))
                 }
-                LabeledContent("Elapsed", value: "\(Int(liveElapsed ?? book.job.elapsed)) seconds")
-                if let code = book.job.errorCode { Text(errorMessage(code)).foregroundStyle(.secondary) }
+                BookValueRow("Elapsed", value: "\(Int(liveElapsed ?? book.job.elapsed)) seconds")
+                if let code = book.job.errorCode { Text(errorMessage(code)) }
+            } header: {
+                Text("Experimental alignment").foregroundStyle(.primary)
             }
             Section {
                 Toggle("Keep screen awake during preparation", isOn: Bindable(model).keepAwake).disabled(book.job.status == "preparing")
@@ -155,7 +157,7 @@ struct PreparationView: View {
                     Button("Cancel preparation", role: .destructive) { Task { await model.cancel(book.id); await refreshDisplayedBook() } }
                 } else if book.job.status == "needsAttention" {
                     Text("If both files are from the same unabridged edition, you can retry preparation from the beginning. Your saved positions are kept.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote)
                     Button("Retry preparation") { Task { await model.startOver(book.id); await refreshDisplayedBook() } }
                 } else {
                     Button(book.job.status == "notPrepared" || book.job.status == "cancelled" ? "Start preparation" : "Resume preparation") { Task { await model.start(book.id); await refreshDisplayedBook() } }
@@ -165,7 +167,7 @@ struct PreparationView: View {
                     }
                     if ["paused", "interrupted", "failed", "ready", "readyWithGaps"].contains(book.job.status), book.job.checkpointIdentity != nil {
                         Button("Start over") { Task { await model.startOver(book.id); await refreshDisplayedBook() } }
-                        Text("This prepares the book again while keeping your existing alignment and progress.").font(.footnote).foregroundStyle(.secondary)
+                        Text("This prepares the book again while keeping your existing alignment and progress.").font(.footnote)
                     }
                 }
             }

@@ -215,7 +215,10 @@ final class PublicationSession: EPUBNavigatorDelegate {
         guard navigator.publication === publication, let sentence = byID[sentenceID] else { throw PublicationSessionError.unknownSentence }
         let request = UUID(); navigationRequest = request
         func current() -> Bool { !Task.isCancelled && navigationRequest == request && whileCurrent() }
-        guard await clearHighlight(in: navigator, whileCurrent: current), current() else { throw CancellationError() }
+        // Same-document narration replaces the CSS range in one call.
+        if !following {
+            guard await clearHighlight(in: navigator, whileCurrent: current), current() else { throw CancellationError() }
+        }
         let script = try PreciseSentenceScript.make(sentence: sentence, scroll: navigator.presentation.scroll, follow: following)
         let deadline = ContinuousClock.now + timeout
         var requestedResource = false
@@ -224,19 +227,23 @@ final class PublicationSession: EPUBNavigatorDelegate {
             guard current() else { throw CancellationError() }
             let evaluated = await navigator.evaluateJavaScript(script)
             guard current() else { throw CancellationError() }
-            if case let .success(value) = evaluated, let result = value as? [String: Any] {
-                let reason = result["reason"] as? String ?? "unknown"
-                if result["ok"] as? Bool == true { return }
-                if reason == "resource" {
-                    guard following, let href = AnyURL(string: sentence.href) else { throw PublicationSessionError.unresolvedSource(reason) }
-                    if !requestedResource {
-                        guard await clearHighlight(in: navigator, whileCurrent: current), current() else { throw CancellationError() }
-                        guard ContinuousClock.now < deadline else { break }
-                        requestedResource = await submitNarrationResource(navigator,
-                            Locator(href: href, mediaType: .xhtml, locations: .init(progression: 0)))
-                        guard current() else { throw CancellationError() }
-                    }
-                } else if attempt > 20 { throw PublicationSessionError.unresolvedSource(reason) }
+            let result = (try? evaluated.get()) as? [String: Any]
+            if result?["ok"] as? Bool == true { return }
+            let reason = result?["reason"] as? String ?? "unknown"
+            // Clear stale ranges on resolution failure and before requesting a different resource.
+            if following, reason != "resource" || !requestedResource {
+                guard await clearHighlight(in: navigator, whileCurrent: current), current() else { throw CancellationError() }
+            }
+            if reason == "resource" {
+                guard following, let href = AnyURL(string: sentence.href) else { throw PublicationSessionError.unresolvedSource(reason) }
+                if !requestedResource {
+                    guard ContinuousClock.now < deadline else { break }
+                    requestedResource = await submitNarrationResource(navigator,
+                        Locator(href: href, mediaType: .xhtml, locations: .init(progression: 0)))
+                    guard current() else { throw CancellationError() }
+                }
+            } else if result != nil, attempt > 20 {
+                throw PublicationSessionError.unresolvedSource(reason)
             }
             try await Task.sleep(for: .milliseconds(100))
         }

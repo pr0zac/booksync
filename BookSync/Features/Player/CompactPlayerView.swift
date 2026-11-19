@@ -13,8 +13,10 @@ struct CompactPlayerView: View {
                         .accessibilityLabel("Elapsed time").accessibilityValue(formatAudioTime(model.time))
                 }
                 Spacer()
-                Button(action: expand) { Label("Expand player", systemImage: "arrow.up.left.and.arrow.down.right") }
-                    .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+                Button(action: expand) {
+                    Label("Expand player", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
             }
             PlayerTransport(model: model)
             if model.seeking { ProgressView("Seeking…") }

@@ -52,14 +52,26 @@ struct BookSessionView: View {
                     }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
+            .overlay {
+                if model.switchingReader {
+                    ProgressView("Opening the corresponding passage…")
+                        .padding(12)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal)
+                        .allowsHitTesting(false)
+                }
+            }
             if canUseBook && !model.fullPlayer && model.coordinator?.adopted == true {
-                if model.showsReturnToNarration {
-                    Button("Return to narration") { model.returnToNarration() }
-                        .disabled(!model.canReturnToNarration)
+                // Keep the EPUB's viewport fixed when following is suspended or resumed.
+                ZStack {
+                    Text("Return to narration").hidden().accessibilityHidden(true)
+                    if model.showsReturnToNarration {
+                        Button("Return to narration") { model.returnToNarration() }
+                            .disabled(!model.canReturnToNarration)
+                    }
                 }
                 CompactPlayerView(model: model) { model.fullPlayer = true }
             }
-            if model.switchingReader { ProgressView("Opening the corresponding passage…") }
         }
         .navigationTitle(model.fullPlayer ? "Listen" : "Read")
         .navigationBarTitleDisplayMode(.inline)

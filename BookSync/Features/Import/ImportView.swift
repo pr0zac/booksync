@@ -28,18 +28,22 @@ struct ImportView: View {
                             Button("Open Existing") { onAdded(existing); close() }
                         }
                     } else {
-                        Section("Review") {
+                        Section {
                             TextField("Title", text: $title)
-                            if let author = draft.author { LabeledContent("Author", value: author) }
+                            if let author = draft.author { BookValueRow("Author", value: author) }
+                        } header: {
+                            Text("Book details").foregroundStyle(.primary)
                         }
-                        Section("Files") {
-                            LabeledContent("Book", value: draft.bookName)
-                            LabeledContent("Audiobook", value: draft.audioName)
-                            LabeledContent("Format", value: draft.format.rawValue.uppercased())
-                            LabeledContent("Duration", value: duration(draft.duration))
-                            if let count = draft.chapterCount { LabeledContent("Chapters", value: "\(count)") }
+                        Section {
+                            BookValueRow("Book", value: draft.bookName)
+                            BookValueRow("Audiobook", value: draft.audioName)
+                            BookValueRow("Format", value: draft.format.rawValue.uppercased())
+                            BookValueRow("Duration", value: duration(draft.duration))
+                            if let count = draft.chapterCount { BookValueRow("Chapters", value: "\(count)") }
+                        } header: {
+                            Text("Files").foregroundStyle(.primary)
                         }
-                        Section { Text("Check that the book and audiobook are matching editions before preparing them.").foregroundStyle(.secondary) }
+                        Section { Text("Check that the book and audiobook are matching editions before preparing them.") }
                         Button("Add to library") { commit(draft) }.disabled(committing || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 } else if let progress {
@@ -49,9 +53,11 @@ struct ImportView: View {
                         Button("Cancel", role: .cancel) { cancel() }
                     }
                 } else {
-                    Section("Choose files") {
+                    Section {
                         Button { pickingBook = true } label: { selection("EPUB", book) }
                         Button { pickingAudio = true } label: { selection("Audiobook", audio) }.disabled(book == nil)
+                    } header: {
+                        Text("Choose files").foregroundStyle(.primary)
                     }
                     Section { Button("Continue") { prepare() }.disabled(book == nil || audio == nil) }
                 }
@@ -74,7 +80,18 @@ struct ImportView: View {
         }
     }
     @ViewBuilder private func selection(_ label: String, _ url: URL?) -> some View {
-        HStack { Text(label); Spacer(); Text(url?.lastPathComponent ?? "Choose File").foregroundStyle(.secondary).lineLimit(1) }
+        let value = url?.lastPathComponent ?? "Choose File"
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(label).fixedSize()
+                Spacer()
+                Text(value).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                Text(value).font(.subheadline)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
     private func prepare() {
         guard let book, let audio else { return }
