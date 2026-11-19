@@ -432,7 +432,9 @@ supports it. Progress can move backward; it is not the maximum ever reached.
   not become authoritative until **Read** or **Continue from this sentence**.
 - If preparation finishes after independent reading/listening, preserve both raw
   positions. Ask which position to adopt on the first synchronized switch; do not
-  silently replace one with the other.
+  silently replace one with the other. Choosing the requested format's saved
+  position opens that format directly, including at an unmapped position.
+  Present synchronization recovery choices when the user requests a switch.
 - In a gap or uncertain region, keep the actual active position and last trusted
   counterpart separately. Explain that synchronization is unavailable there.
   Do not silently resume at the last trusted counterpart or jump to the next match.

@@ -161,6 +161,10 @@ final class ProgressSwitchingUITests: XCTestCase {
         XCTAssertTrue(adoption.waitForExistence(timeout: 18))
         adoption.tap()
         let alert = app.alerts.firstMatch
+        let listen = app.buttons["Listen"]
+        XCTAssertTrue(listen.waitForExistence(timeout: 8))
+        XCTAssertFalse(alert.exists)
+        listen.tap()
         let candidate = alert.buttons["Listen to matched passage at 0:08"]
         XCTAssertTrue(candidate.waitForExistence(timeout: 8))
         XCTAssertTrue(hasText("Current reading position in River Walk", in: alert).exists)
@@ -168,7 +172,6 @@ final class ProgressSwitchingUITests: XCTestCase {
         XCTAssertTrue(alert.buttons["Open saved listening position independently"].exists)
         capture("Explicit reading-gap recovery choices", app)
         alert.buttons["Stay in reading mode"].tap()
-        let listen = app.buttons["Listen"]
         XCTAssertTrue(listen.waitForExistence(timeout: 8))
         XCTAssertEqual(app.staticTexts["Elapsed time"].firstMatch.value as? String, "0:39")
         listen.tap()

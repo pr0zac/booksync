@@ -130,9 +130,11 @@ extension IndependentUseModel {
             $0.lastUsedAt = Date()
         }
         guard await writer.flush(), current(intent) else { return }
-        if adopted.progress.mappedSentence == nil {
-            showUnavailableSwitch(to: choice == .reading ? .listening : .reading, allowNearby: true)
-        } else if shouldApplyDetailsEntry { await applyDetailsEntry() }
+        guard adopted.progress.mappedSentence != nil else {
+            if shouldApplyDetailsEntry, choice != mode { showUnavailableSwitch(to: mode, allowNearby: true) }
+            return
+        }
+        if shouldApplyDetailsEntry { await applyDetailsEntry() }
     }
 
     @discardableResult func requestListen(expand: Bool) -> Task<Void, Never> {

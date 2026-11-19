@@ -22,6 +22,7 @@ private final class ProgressBundleToken {}
 
     private func withReader(
         scenario: ProgressReviewFixture.Scenario = .switching,
+        entryMode: IndependentUseMode = .reading,
         beforeOpen: (LibraryRepository, LibraryRecord) async throws -> Void = { _, _ in },
         capture: @escaping (PublicationSession, EPUBNavigatorViewController, PublicationSession.Viewport) async -> String? = {
             await $0.firstFullyVisibleSentence(in: $1, at: $2)
@@ -32,7 +33,7 @@ private final class ProgressBundleToken {}
         let repository = try LibraryRepository(root: root)
         let record = try await seedFixture(in: repository, scenario: scenario)
         try await beforeOpen(repository, record)
-        let model = IndependentUseModel(id: record.id, mode: .reading, repository: repository, experimental: true, captureSentence: capture)
+        let model = IndependentUseModel(id: record.id, mode: entryMode, repository: repository, experimental: true, captureSentence: capture)
         await model.open()
         try #require(model.coordinator != nil && model.audioReady && !model.playing, "Generated session open \(model.message ?? "no status"), audio ready \(model.audioReady), timing ready \(model.coordinator != nil)")
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -879,6 +880,43 @@ private final class ProgressBundleToken {}
         }
     }
 
+    @Test func openingListenAtAnUnmappedPositionWaitsForAnExplicitReadSwitch() async throws {
+        try await withReader(entryMode: .listening, beforeOpen: { repository, record in
+            var saved = record.session
+            saved.audioTime = 3
+            saved.sourceAnchor = nil
+            saved.eventRevision += 1
+            _ = try await repository.updateSession(record.id, session: saved, expectedEventRevision: record.session.eventRevision)
+        }) { model, repository, record in
+            await model.enterFromDetails()
+            await model.adopt(.listening)
+
+            #expect(model.fullPlayer)
+            #expect(model.unavailableSwitch == nil, "Opening Listen must not start a reading switch.")
+            #expect(!model.playing && model.player.position == 3)
+            let saved = try await repository.load(record.id).session
+            #expect(saved.mode == "listening" && saved.audioTime == 3 && saved.canonicalSentence == nil)
+
+            await model.requestRead().value
+            let requested = try #require(model.unavailableSwitch)
+            #expect(requested.target == .reading && requested.position == .audio(3))
+            #expect(!requested.hasSavedPosition && requested.nearby?.time == 8)
+            #expect(model.player.position == 3 && !model.playing)
+        }
+    }
+
+    @Test func supersededDetailsRequestDoesNotPromptWhenAdoptingAnUnmappedReader() async throws {
+        try await withReader(scenario: .lowConfidence, entryMode: .listening) { model, _, _ in
+            await model.enterFromDetails()
+            model.pause()
+            await model.adopt(.reading)
+
+            #expect(model.coordinator?.progress.authority == .reading)
+            #expect(model.coordinator?.progress.mappedSentence == nil && !model.playing)
+            #expect(model.unavailableSwitch == nil, "A superseded Listen request must not present a format switch.")
+        }
+    }
+
     @Test(arguments: [2.0, 29.5]) func confirmedAudioGapRequiresAnExplicitNearbyRead(time: Double) async throws {
         try await withReader { model, repository, record in
             await model.adopt(.reading)
@@ -909,6 +947,8 @@ private final class ProgressBundleToken {}
     @Test func lowConfidenceReadUsesNativeSeekOnlyAfterAnExplicitChoice() async throws {
         try await withReader(scenario: .lowConfidence) { model, repository, record in
             await model.adopt(.reading)
+            #expect(model.unavailableSwitch == nil)
+            await model.requestListen(expand: true).value
             let choice = try #require(model.unavailableSwitch)
             #expect(choice.target == .listening && choice.nearby?.time == 8)
             #expect(choice.context.contains("Saved listening position at 0:39."))
@@ -966,6 +1006,7 @@ private final class ProgressBundleToken {}
             }
         }) { model, repository, record in
             await model.adopt(.reading)
+            await model.requestListen(expand: true).value
             let choice = try #require(model.unavailableSwitch)
             #expect(choice.hasSavedPosition == hasSavedAudio)
             #expect(choice.context.contains { $0.hasPrefix("Saved listening position") } == hasSavedAudio)
@@ -981,6 +1022,7 @@ private final class ProgressBundleToken {}
     @Test func reflowWhileFlushingAnEarlierWriteDisarmsRecoveryBeforeAnySeek() async throws {
         try await withReader(scenario: .lowConfidence) { model, repository, record in
             await model.adopt(.reading)
+            await model.requestListen(expand: true).value
             let choice = try #require(model.unavailableSwitch)
             var writing: CheckedContinuation<Void, Never>?
             model.beforeNextSessionWrite { await withCheckedContinuation { writing = $0 } }

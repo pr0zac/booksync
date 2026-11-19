@@ -1695,6 +1695,20 @@ the parked Python controller investigation is required by this sequence.
     iPhone 15 Pro. An independent review checked focus, accessibility, and the
     existing empty-title guard.
 
+- [x] **T18B — Open the requested format through an alignment gap**
+  - Depends on: T11, T13, T17. Requested after the full Oz import.
+  - First-use adoption opens the requested format at its saved time or source
+    position. Synchronization recovery applies to an active request to switch
+    formats. A canceled opening request cannot show recovery later.
+  - Evidence: the public Oz record retained 3.2694 seconds, before its first
+    match at 19.98 seconds. Two hosted regressions reproduced the unsolicited
+    alert and the stale-request alert. The final iPhone 18 Pro simulator run
+    passed seven focused tests with zero failures or skips. It covers explicit
+    nearby choices and preserving raw positions. The signed build installed,
+    and the owner confirmed direct opening of Oz on the iPhone. An additional
+    simulator UI run stopped at the reading-position chooser on both the
+    baseline and updated build. That chooser issue remains in T18 verification.
+
 ## Deferred decisions
 
 - A service pivot, if justified at T04, needs a separately scoped design covering
