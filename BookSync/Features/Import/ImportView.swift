@@ -13,6 +13,7 @@ struct ImportView: View {
     @State private var pickingAudio = false
     @State private var draft: ImportDraft?
     @State private var title = ""
+    @FocusState private var titleFocused: Bool
     @State private var progress: ImportProgress?
     @State private var error: String?
     @State private var operation: Task<Void, Never>?
@@ -29,7 +30,22 @@ struct ImportView: View {
                         }
                     } else {
                         Section {
-                            TextField("Title", text: $title)
+                            HStack(spacing: 8) {
+                                TextField("Title", text: $title).focused($titleFocused)
+                                if !title.isEmpty {
+                                    Button {
+                                        title = ""
+                                        titleFocused = true
+                                    } label: {
+                                        Label("Clear title", systemImage: "xmark.circle.fill")
+                                            .labelStyle(.iconOnly)
+                                            .frame(minWidth: 44, minHeight: 44)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .disabled(committing)
+                                }
+                            }
                             if let author = draft.author { BookValueRow("Author", value: author) }
                         } header: {
                             Text("Book details").foregroundStyle(.primary)

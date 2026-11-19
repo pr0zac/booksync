@@ -1682,6 +1682,19 @@ the parked Python controller investigation is required by this sequence.
     explicitly unresolved. Do not mark this task complete while a required check
     is unresolved. Distribution is not part of this milestone.
 
+- [x] **T18A — Clear the title on import review**
+  - Depends on: T06, T17. Requested during the full Alice import.
+  - The title field offers a labelled 44-point clear button while it contains
+    text. Clearing focuses the empty field and disables **Add to library**
+    until there is a nonblank replacement.
+  - Evidence: the generated fresh-import UI test
+    `AccessibilityTests.testClearingTheImportTitleKeepsItReadyForReplacement`
+    passed on the iPhone 17e simulator with no failures or skips. The test checks
+    the button size, empty state, and typing a replacement immediately.
+    The signed build passed strict signature verification and installed on the
+    iPhone 15 Pro. An independent review checked focus, accessibility, and the
+    existing empty-title guard.
+
 ## Deferred decisions
 
 - A service pivot, if justified at T04, needs a separately scoped design covering

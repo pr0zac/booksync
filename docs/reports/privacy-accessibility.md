@@ -201,6 +201,10 @@ See `Accessibility-Device-Install.json` and `Accessibility-Device-Launch.json`.
 To run the generated audits, copy `BookSyncTests/Fixtures/EPUB/SourceMapping3.epub`
 and `BookSyncTests/Audio/Fixtures/AudioPulses.mp3` into the simulator app's
 Documents directory as `booksync-ui-fixture.epub` and `booksync-ui-fixture.mp3`.
+Also copy `BookSyncTests/Audio/Fixtures/PlayerChapters.m4b` as
+`booksync-ui-fixture.m4b` for the title-clear check added in T18A. Keep the
+SourceMapping3 and PlayerChapters combination unimported so that the test opens
+an editable review.
 Run the `BookSyncSwipeTests` scheme on the simulator, selecting
 `-only-testing:BookSyncUITests/AccessibilityTests`. The test opens the normal
 screens. Its debug launch argument supplies the two generated files for import.

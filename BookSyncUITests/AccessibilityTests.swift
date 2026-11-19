@@ -3,6 +3,35 @@ import XCTest
 final class AccessibilityTests: XCTestCase {
     private let sourceTitle = "BookSync Source Mapping EPUB 3,"
 
+    @MainActor func testClearingTheImportTitleKeepsItReadyForReplacement() throws {
+        #if targetEnvironment(simulator)
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "local.booksync.BookSync")
+        app.launchArguments = ["--import-review-fixture", "--player-review-m4b"]
+        app.launch()
+        try require(app.navigationBars["Review"])
+        let title = try require(app.textFields["Title"])
+        XCTAssertEqual(title.value as? String, "BookSync Source Mapping EPUB 3")
+        let add = try require(app.buttons["Add to library"])
+        XCTAssertTrue(add.isEnabled)
+
+        let clear = try require(app.buttons["Clear title"])
+        XCTAssertGreaterThanOrEqual(clear.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(clear.frame.height, 44)
+        clear.tap()
+        XCTAssertEqual(title.value as? String, title.placeholderValue)
+        XCTAssertFalse(add.isEnabled)
+
+        title.typeText("Replacement title")
+        XCTAssertEqual(title.value as? String, "Replacement title")
+        XCTAssertTrue(add.isEnabled)
+        try require(app.buttons["Close"]).tap()
+        try require(app.navigationBars["BookSync"])
+        #else
+        throw XCTSkip("Requires a fresh generated import fixture on the simulator.")
+        #endif
+    }
+
     @MainActor func testNativeScreenAudits() throws {
         #if targetEnvironment(simulator)
         continueAfterFailure = true
