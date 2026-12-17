@@ -562,6 +562,30 @@ sample. Start listening at a matched passage and collapse full Player to see the
 reader and compact controls. Turn a page to suspend following, then tap Return
 to narration to catch up at the current time.
 
+## Personal iPhone use
+
+Install the normal BookSync scheme on your connected iPhone with your own
+Xcode signing team. The commands below give the same build and install flow.
+
+1. Tap **Add Book**, choose a DRM-free reflowable EPUB and its matching English
+   unabridged MP3 or M4B from Files, then tap **Continue**. Review the title and
+   both files and tap **Add to library**. BookSync uses its own copies.
+2. Open the book and choose **Preparation and retry**, then **Start preparation**.
+   When prompted, use **Download English speech assets** while online. Keep
+   BookSync open during preparation. **Keep screen awake during preparation**
+   can help during longer runs. After a lock, interruption, or deliberate pause,
+   reopen the book and tap **Resume preparation** to reuse completed windows.
+3. You can open **Read** or **Listen** independently before preparation finishes.
+   After preparation, the app switches at verified sentences and highlights
+   narration in the reader. In an unmapped passage, the app offers the saved
+   position in the other format and can offer a nearby verified passage.
+4. **Delete Book** in Book Details removes the app's copies and preparation data.
+   Your Files originals stay in place. iOS may include app-owned media and
+   progress in a device backup. Regenerable preparation scratch data is excluded.
+
+Current checks, preparation costs, and remaining limitations are tracked in
+the [personal-use acceptance report](docs/reports/personal-use-acceptance.md).
+
 ## Physical-device check
 
 The simplest route is Xcode Run on the connected phone using your signing team.

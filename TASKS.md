@@ -26,8 +26,10 @@ progress. T08 library/details and basic independent Read/Listen now pass native,
 simulator, physical-device and owner checks. T09 reader controls now pass exact
 source/layout, native-menu, physical-device and owner checks, including visible
 confirmation after explicit sentence selection. T10 standalone foreground playback
-now passes native/simulator, physical-device and owner checks. Next: T11 shared
-reading/listening authority and compact player in Reader.
+now passes native/simulator, physical-device and owner checks. T11–T17 deliver
+and verify synchronized switching, narration following, preparation recovery,
+player and deletion behavior, accessibility, and offline operation. T18 is
+in progress for end-to-end personal use and the integrated long-book run.
 T06A current-file compatibility
 passes native/simulator checks and source-matched phone Files import.
 This changes development ordering,
@@ -1662,6 +1664,7 @@ the parked Python controller investigation is required by this sequence.
 
 - [ ] **T18 — Run end-to-end acceptance and report preparation cost**
   - Depends on: T17. Covers: all requirements; A01–A12 and SPEC §7.
+  - Evidence in progress: [T18 report](docs/reports/personal-use-acceptance.md).
   - Planned files: `BookSyncUITests/EndToEndTests.swift`,
     `docs/reports/personal-use-acceptance.md`, `README.md`, this task list.
   - [ ] Run the documented build/unit/UI checks and fixture suites. Re-run held-out
